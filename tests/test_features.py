@@ -540,3 +540,20 @@ def test_telegram_connect_finds_chat_and_keeps_topic(tmp_path, monkeypatch):
     monkeypatch.setattr(alerts.urllib.request, "urlopen", lambda *a, **k: R(b'{"result": []}'))
     with pytest.raises(ValueError, match="START"):
         alerts.telegram_connect(tok)
+
+
+def test_cloud_runner_end_to_end_with_fake_data(tmp_path, monkeypatch):
+    import importlib, sys
+    monkeypatch.setenv("ORB_DATA_DIR", str(tmp_path))
+    for k in ("NTFY_TOPIC", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+        monkeypatch.delenv(k, raising=False)
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
+    from engine import daily, autopilot
+    d = _fake_daily(1500, seed=11)
+    monkeypatch.setattr(daily, "index_daily", lambda sym: d)
+    import cloud_run
+    importlib.reload(cloud_run)
+    monkeypatch.setattr(cloud_run.daily, "index_daily", lambda sym: d)
+    assert cloud_run.main() == 0
+    assert (tmp_path / "lab.json").exists() and (tmp_path / "autopilot.json").exists()
+    assert cloud_run.main() == 0                                   # second run on the same day must not crash or double up

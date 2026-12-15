@@ -1,0 +1,50 @@
+"""Runs the PAPER autopilot once, in the cloud (GitHub Actions) or anywhere else. Never places orders.
+
+Secrets come from environment variables: UPSTOX_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+State (paper history) is kept in the folder  cloud_state/  and committed back by the workflow.
+"""
+import os
+import sys
+from datetime import datetime, timedelta
+
+os.environ.setdefault("ORB_DATA_DIR", "cloud_state")
+
+from engine import alerts, autopilot, daily, lab, storage   # noqa: E402
+
+
+def main() -> int:
+    notifier = alerts.Notifier()
+    if not notifier.channels():
+        print("WARNING: no Telegram/ntfy secrets set, alerts will only be printed.")
+    out = []
+    lab_state = storage.load("lab.json", {})
+    st = autopilot.load()
+    ran = lab_state.get("index", {}).get("ran_at")
+    stale = (not ran) or datetime.fromisoformat(ran).replace(tzinfo=None) < datetime.now() - timedelta(days=30)
+    if not st["strategies"] or stale:                       # first run, then re-check the research monthly
+        res = lab.index_lab({"NIFTY": daily.index_daily("^NSEI"), "BANKNIFTY": daily.index_daily("^NSEBANK")})
+        res["ran_at"] = datetime.now().isoformat(timespec="seconds")
+        lab_state["index"] = res; storage.save("lab.json", lab_state)
+        passed = {(r["market"], r["strategy"]) for r in res["rows"] if r["passed"]}
+        for s in st["strategies"]:
+            if (s["market"], s["strategy"]) not in passed:
+                out.append(f"Strategy Lab re-check: {s['market']} {s['strategy']} NO LONGER passes the tests. Consider stopping it.")
+        autopilot.enroll(res["rows"], daily.index_daily)
+        print(f"Lab: {res['passed']} of {res['tested']} passed.")
+    st = autopilot.run(daily.index_daily)
+    out += st.pop("alerts_to_send", [])
+    today = datetime.now(autopilot.IST)
+    if today.weekday() == 4 and st.get("last_summary") != str(today.date()):         # Friday heartbeat so you know it is alive
+        for s in st["strategies"]:
+            out.append(f"Weekly paper summary: {s['market']} {s['strategy']} {s.get('return_pct', 0)}% vs just holding "
+                       f"{s.get('bh_return_pct', 0)}% over {s.get('days_followed', 0)} days. Decision now: {s['view']['action']}.")
+        st["last_summary"] = str(today.date()); storage.save(autopilot.FILE, {k: v for k, v in st.items() if k != "alerts_to_send"})
+    for msg in out:
+        print("ALERT:", msg)
+        notifier.send(msg)
+    print("Done.", len(st["strategies"]), "strategy(ies) followed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

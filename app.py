@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, journal, lab, orderblock, news, orbscan, scanner, storage, store, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, journal, lab, orderblock, news, orbscan, scanner, storage, store, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -39,9 +39,7 @@ def _auto_thread():
                 st = autopilot.load()
                 done = str(st.get("last_run", ""))[:10] == str(now.date())
                 if st["strategies"] and now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and not done:
-                    st2 = autopilot.run(_fetch_daily)
-                    for msg in st2.get('alerts_to_send', []):
-                        NOTIFIER.send(msg)
+                    autopilot.run(_fetch_daily)          # quiet update; alerts come from the cloud runner or "Check now"
             except Exception:
                 pass
             _t.sleep(900)
@@ -150,15 +148,7 @@ def upstox_depth(symbol: str):
 
 
 def _index_daily(sym: str) -> pd.DataFrame:
-    try:
-        d = upstox.fetch_candles(sym, "1d", 3000)
-    except Exception:
-        import yfinance as yf
-        raw = yf.download(sym, period="max", interval="1d", auto_adjust=False, progress=False)
-        raw.columns = [c[0].lower() if isinstance(c, tuple) else str(c).lower() for c in raw.columns]
-        d = raw[["open", "high", "low", "close"]].dropna()
-    d = d.copy(); d.index = pd.DatetimeIndex(d.index).tz_localize(None).normalize()   # keep the local (IST) date
-    return d[d.index >= "2012-01-01"]
+    return daily.index_daily(sym)
 
 
 @app.post("/api/lab/run")

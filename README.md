@@ -70,3 +70,8 @@ Alerts & Live page -> "Make my private topic", subscribe to that topic in the fr
 The autopilot then messages you when its decision changes (paper money only) and if its kill switch pauses it.
 Telegram (better on iPhone): create a bot with @BotFather, press START on it, paste the token on the Alerts page and press Connect.
 The token is saved only in data/alerts.json on your PC.
+
+## Cloud autopilot (GitHub Actions, no PC needed)
+`.github/workflows/autopilot.yml` runs `cloud_run.py` every weekday at 15:55 IST. It follows only Lab-passed strategies with
+PAPER money, sends Telegram alerts, and saves its history in `cloud_state/`. Secrets (set in GitHub -> Settings -> Secrets ->
+Actions): UPSTOX_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Never place real orders.

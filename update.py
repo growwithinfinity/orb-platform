@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 
 URL = "https://github.com/growwithinfinity/orb-platform/archive/refs/heads/main.zip"
-KEEP = ("data/", "upstox_token.txt", "run.bat", ".git", ".github")
+KEEP = ("data/", "cloud_state/", "upstox_token.txt", "run.bat", ".git", ".github")
 
 
 def apply_zip(blob: bytes, dest: Path) -> list[str]:
