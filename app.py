@@ -421,7 +421,7 @@ def alerts_test():
 
 @app.get("/api/alerts")
 def alerts_info():
-    return {"channels": NOTIFIER.channels(), "history": NOTIFIER.history[-15:], "topic": alerts_mod.get_topic()}
+    return {"channels": NOTIFIER.channels(), "history": NOTIFIER.history[-15:], "topic": alerts_mod.get_topic(), "tg_chat": alerts_mod._tg()[1]}
 
 
 @app.post("/api/alerts/telegram")

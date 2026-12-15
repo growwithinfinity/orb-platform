@@ -220,7 +220,7 @@ async function loadJournal() {
     `<tr><td>${e.id}</td><td>${e.source}</td><td>${e.entry_ts.slice(0,16).replace("T"," ")}</td><td>${e.side}</td><td class="${cls(e.pnl)}">${fmt(e.pnl)}</td>
      <td><input id="n${e.id}" value="${(e.note||"").replace(/"/g,"&quot;")}" onchange="saveNote(${e.id})" style="min-width:260px"></td></tr>`)) : "<p style='color:var(--mute)'>Journal is empty.</p>";
 }
-async function tgConnect() { try { $("tgInfo").textContent = "Connecting..."; const r = await post("/api/alerts/telegram", {token: $("tgTok").value}); $("tgTok").value = ""; $("tgInfo").textContent = r.sent_to.includes("telegram") ? "Connected! Check Telegram for a message." : "Saved, but sending failed: " + r.errors.join("; "); } catch(e){ $("tgInfo").textContent = ""; err(e); } }
+async function tgConnect() { try { $("tgInfo").textContent = "Connecting..."; const r = await post("/api/alerts/telegram", {token: $("tgTok").value}); $("tgTok").value = ""; if (r.chat_id) $("tgChat").textContent = r.chat_id; $("tgInfo").textContent = r.sent_to.includes("telegram") ? "Connected! Check Telegram for a message." : "Saved, but sending failed: " + r.errors.join("; "); } catch(e){ $("tgInfo").textContent = ""; err(e); } }
 async function makeTopic() { try { const r = await post("/api/alerts/topic", {}); $("topicName").textContent = r.topic; $("alertInfo").textContent = "Now subscribe to this exact name in the ntfy app, then press Send test alert."; } catch(e){ err(e); } }
 async function testAlert() { try { const r = await post("/api/alerts/test"); $("alertInfo").textContent = r.sent_to.length ? "Sent to: " + r.sent_to.join(", ") : "Logged in app only. Press Make my private topic first." + (r.errors.length ? " Errors: " + r.errors.join("; ") : ""); } catch(e){ err(e); } }
 
@@ -230,7 +230,7 @@ async function testAlert() { try { const r = await post("/api/alerts/test"); $("
   $("live").className = "banner " + (l.live_enabled ? "err" : "warn");
   $("live").textContent = l.live_enabled ? "LIVE ORDER PLACEMENT IS ENABLED (ORB_ALLOW_LIVE=1). Real money at risk." : l.note + " A live market-data feed is not built yet, so real orders cannot be sent from this dashboard.";
   paperState(); loadJournal();
-  const a = await api("/api/alerts"); $("alertInfo").textContent = a.channels.length ? "Channels: " + a.channels.join(", ") : "No phone channel configured (in-app log only)."; if (a.topic) $("topicName").textContent = a.topic;
+  const a = await api("/api/alerts"); $("alertInfo").textContent = a.channels.length ? "Channels: " + a.channels.join(", ") : "No phone channel configured (in-app log only)."; if (a.topic) $("topicName").textContent = a.topic; if (a.tg_chat) $("tgChat").textContent = a.tg_chat;
 })();
 
 function wlRender(list) { $("wlOut").innerHTML = list.length ? "Watchlist: " + list.map(s => `<span style="margin-right:8px">${s.replace(".NS","")} <a href="#" onclick="wlDel('${s}');return false" style="color:var(--bad,#ff5c5c)">x</a></span>`).join("") : "Watchlist is empty."; }
