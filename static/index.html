@@ -273,7 +273,15 @@
   <!-- ===================== ALERTS ===================== -->
   <div class="page" id="p-alerts">
     <section class="card">
-      <h2>Alerts &amp; live trading</h2>
+      <h2>Phone alerts (free)</h2>
+      <p style="margin:0 0 10px;color:var(--mute)">Get a message on your phone when the autopilot changes its mind. Paper money only, no orders. Free app: <b>ntfy</b>.</p>
+      <ol style="color:var(--mute);margin:0 0 10px 18px;padding:0;line-height:1.7">
+        <li>Install the free <b>ntfy</b> app on your phone (Play Store / App Store).</li>
+        <li>Press <b>Make my private topic</b> below. It creates a long secret name.</li>
+        <li>In the ntfy app press <b>+</b>, type that exact topic name, and subscribe.</li>
+        <li>Press <b>Send test alert</b>. Your phone should buzz.</li></ol>
+      <div class="row"><button onclick="makeTopic()">Make my private topic</button><b id="topicName" style="font-family:'JetBrains Mono',monospace"></b></div>
+      <h2 style="margin-top:22px">Alerts &amp; live trading</h2>
       <div class="row"><button class="alt" onclick="testAlert()">Send test alert</button><span id="alertInfo" style="color:var(--mute)"></span></div>
       <div id="live" class="banner warn">Checking...</div>
     </section>

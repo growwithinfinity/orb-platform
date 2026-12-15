@@ -64,3 +64,7 @@ Information only - it never places orders.
 ## Auto-update
 `run.bat` runs `update.py` on every start: it downloads the latest code from GitHub and copies it over this folder.
 It never touches `data/`, `upstox_token.txt` or `run.bat`. If you are offline it just starts the version you have.
+
+## Phone alerts (new)
+Alerts & Live page -> "Make my private topic", subscribe to that topic in the free ntfy phone app, press "Send test alert".
+The autopilot then messages you when its decision changes (paper money only) and if its kill switch pauses it.

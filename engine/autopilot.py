@@ -112,14 +112,21 @@ def today_view(s: dict, d: pd.DataFrame) -> dict:
 
 
 def run(fetch, now: datetime | None = None) -> dict:
-    st = load(); msgs = []
+    st = load(); msgs = []; st["alerts_to_send"] = []
     for s in st["strategies"]:
         d = completed(fetch(SYMS[s["market"]]), now)
         n = advance(s, d)
         dd = (1 - s["equity"] / s["peak"]) * 100
         if dd >= st["kill_dd_pct"] and not s["paused"]:
             s["paused"] = True; msgs.append(f"{s['market']} {s['strategy']}: kill switch at {dd:.1f}% drawdown")
+            st["alerts_to_send"].append(f"Autopilot PAUSED: {s['market']} {s['strategy']} lost {dd:.1f}% on paper (kill switch).")
         s["view"] = today_view(s, d)
+        key = f"{s['view']['signal_date']}:{s['view']['action']}"
+        if s.get("last_alert_key") != key and (s.get("last_alert_key") or s["view"]["action"] != "STAY FLAT"):
+            st["alerts_to_send"].append(
+                f"Autopilot (PAPER money): {s['market']} {s['strategy']} says {s['view']['action'].upper()}. "
+                f"{s['market']} closed {s['view']['close']} on {s['view']['signal_date']}. No real order is placed.")
+        s["last_alert_key"] = key
         s["days_followed"] = len(s["curve"])
         s["drawdown_pct"] = round(dd, 2)
         s["return_pct"] = round((s["equity"] / st["capital"] - 1) * 100, 2)
@@ -128,7 +135,9 @@ def run(fetch, now: datetime | None = None) -> dict:
             msgs.append(f"{s['market']}: processed {n} new day(s)")
     st["last_run"] = (now or datetime.now(IST)).isoformat(timespec="seconds")
     st["log"] = (st.get("log", []) + msgs)[-50:]
+    to_send = st.pop("alerts_to_send", [])
     storage.save(FILE, st)
+    st["alerts_to_send"] = to_send
     return st
 
 

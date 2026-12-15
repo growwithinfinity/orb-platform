@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
 from engine import analysis, autopilot, budget, journal, lab, orderblock, news, orbscan, scanner, storage, store, upstox, watchlist
+from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
 from engine.paper import Session
@@ -38,7 +39,9 @@ def _auto_thread():
                 st = autopilot.load()
                 done = str(st.get("last_run", ""))[:10] == str(now.date())
                 if st["strategies"] and now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and not done:
-                    autopilot.run(_fetch_daily)
+                    st2 = autopilot.run(_fetch_daily)
+                    for msg in st2.get('alerts_to_send', []):
+                        NOTIFIER.send(msg)
             except Exception:
                 pass
             _t.sleep(900)
@@ -186,6 +189,13 @@ def ob_snapshot():
         raise HTTPException(502, f"Order block data failed: {e}. Is the Upstox token saved (Data & Strategy page)?")
 
 
+def _auto_run_and_alert() -> dict:
+    st = autopilot.run(_fetch_daily)
+    for msg in st.pop("alerts_to_send", []):
+        NOTIFIER.send(msg)
+    return st
+
+
 @app.get("/api/auto/state")
 def auto_state():
     return autopilot.load()
@@ -198,7 +208,7 @@ def auto_enroll(body: dict = Body(default={})):
         raise HTTPException(400, "Run the Strategy Lab first. No strategy has passed yet, so there is nothing to follow.")
     try:
         autopilot.enroll(rows, _fetch_daily, body.get("capital"))
-        return autopilot.run(_fetch_daily)
+        return _auto_run_and_alert()
     except Exception as e:
         raise HTTPException(502, f"Autopilot failed: {e}")
 
@@ -206,7 +216,7 @@ def auto_enroll(body: dict = Body(default={})):
 @app.post("/api/auto/run")
 def auto_run():
     try:
-        return autopilot.run(_fetch_daily)
+        return _auto_run_and_alert()
     except Exception as e:
         raise HTTPException(502, f"Autopilot failed: {e}")
 
@@ -421,7 +431,16 @@ def alerts_test():
 
 @app.get("/api/alerts")
 def alerts_info():
-    return {"channels": NOTIFIER.channels(), "history": NOTIFIER.history[-15:]}
+    return {"channels": NOTIFIER.channels(), "history": NOTIFIER.history[-15:], "topic": alerts_mod.get_topic()}
+
+
+@app.post("/api/alerts/topic")
+def alerts_topic(body: dict = Body(default={})):
+    try:
+        t = alerts_mod.set_topic(body.get("topic") or None)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"topic": t, "channels": NOTIFIER.channels()}
 
 
 @app.get("/api/live/status")

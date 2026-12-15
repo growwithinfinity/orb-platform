@@ -491,3 +491,25 @@ def test_updater_keeps_user_files_and_blocks_path_tricks(tmp_path):
     assert (tmp_path / "upstox_token.txt").read_text() == "SECRET"
     assert not (tmp_path / "run.bat").exists() and not (tmp_path.parent / "evil.txt").exists()
     assert sorted(changed) == ["app.py", "engine/new.py"]
+
+
+def test_phone_alert_topic_and_autopilot_alerts_dedupe(tmp_path, monkeypatch):
+    from engine import alerts, autopilot as A
+    monkeypatch.setenv("ORB_DATA_DIR", str(tmp_path)); monkeypatch.delenv("NTFY_TOPIC", raising=False)
+    assert alerts.Notifier().channels() == []
+    t = alerts.set_topic()
+    assert t.startswith("orb-") and len(t) >= 20 and alerts.Notifier().channels() == ["ntfy"]
+    import pytest
+    with pytest.raises(ValueError):
+        alerts.set_topic("bad topic!")
+    sent = []
+    monkeypatch.setattr(alerts.urllib.request, "urlopen", lambda req, timeout=0: sent.append(req.full_url))
+    alerts.Notifier().send("hello")
+    assert sent == ["https://ntfy.sh/" + t]
+    # autopilot: same decision on the same day alerts only once
+    d = _fake_daily(400)
+    st = A.enroll([{"market": "NIFTY", "strategy": "momentum", "label": "x", "passed": True}], lambda s: d.iloc[:300], 100000)
+    r1 = A.run(lambda s: d)
+    r2 = A.run(lambda s: d)
+    assert len(r1["alerts_to_send"]) <= 1 and r2["alerts_to_send"] == []
+    assert "alerts_to_send" not in A.load()                      # never persisted

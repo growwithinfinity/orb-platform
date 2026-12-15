@@ -5,8 +5,27 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import secrets
 import urllib.request
 from datetime import datetime
+
+from engine import storage
+
+TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def get_topic() -> str:
+    return storage.load("alerts.json", {}).get("ntfy_topic") or os.getenv("NTFY_TOPIC", "")
+
+
+def set_topic(topic: str | None = None) -> str:
+    """Save a phone-alert topic. No topic given = make a long random one (the topic name is the only 'password')."""
+    topic = topic or ("orb-" + secrets.token_hex(8))
+    if not TOPIC_RE.match(topic):
+        raise ValueError("Topic must be 8-64 letters, numbers, - or _")
+    storage.save("alerts.json", {"ntfy_topic": topic})
+    return topic
 
 
 class Notifier:
@@ -17,7 +36,7 @@ class Notifier:
         ch = []
         if os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"):
             ch.append("telegram")
-        if os.getenv("NTFY_TOPIC"):
+        if get_topic():
             ch.append("ntfy")
         return ch
 
@@ -34,7 +53,7 @@ class Notifier:
         try:
             if "ntfy" in self.channels():
                 urllib.request.urlopen(urllib.request.Request(
-                    "https://ntfy.sh/" + os.environ["NTFY_TOPIC"], text.encode("utf-8")), timeout=8)
+                    "https://ntfy.sh/" + get_topic(), text.encode("utf-8"), {"Title": "ORB Platform"}), timeout=8)
                 rec["sent_to"].append("ntfy")
         except Exception as e:
             rec["errors"].append(f"ntfy: {e}")
