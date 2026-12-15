@@ -513,3 +513,30 @@ def test_phone_alert_topic_and_autopilot_alerts_dedupe(tmp_path, monkeypatch):
     r2 = A.run(lambda s: d)
     assert len(r1["alerts_to_send"]) <= 1 and r2["alerts_to_send"] == []
     assert "alerts_to_send" not in A.load()                      # never persisted
+
+
+def test_telegram_connect_finds_chat_and_keeps_topic(tmp_path, monkeypatch):
+    import io, json, pytest
+    from engine import alerts
+    monkeypatch.setenv("ORB_DATA_DIR", str(tmp_path)); monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
+    alerts.set_topic("orb-keepme1234")
+    with pytest.raises(ValueError):
+        alerts.telegram_connect("not a token")
+    tok = "123456789:" + "A" * 35
+    class R(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    calls = []
+    def fake(req, timeout=0):
+        url = req if isinstance(req, str) else req.full_url
+        calls.append(url)
+        return R(json.dumps({"result": [{"message": {"chat": {"id": 987654}}}]}).encode())
+    monkeypatch.setattr(alerts.urllib.request, "urlopen", fake)
+    assert alerts.telegram_connect(tok) == {"chat_id": "987654"}
+    assert sorted(alerts.Notifier().channels()) == ["ntfy", "telegram"]          # saving Telegram kept the ntfy topic
+    rec = alerts.Notifier().send("hi")
+    assert "telegram" in rec["sent_to"] and any("/sendMessage" in c for c in calls)
+    monkeypatch.setattr(alerts.urllib.request, "urlopen", lambda *a, **k: R(b'{"result": []}'))
+    with pytest.raises(ValueError, match="START"):
+        alerts.telegram_connect(tok)

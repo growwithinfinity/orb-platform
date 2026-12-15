@@ -68,3 +68,5 @@ It never touches `data/`, `upstox_token.txt` or `run.bat`. If you are offline it
 ## Phone alerts (new)
 Alerts & Live page -> "Make my private topic", subscribe to that topic in the free ntfy phone app, press "Send test alert".
 The autopilot then messages you when its decision changes (paper money only) and if its kill switch pauses it.
+Telegram (better on iPhone): create a bot with @BotFather, press START on it, paste the token on the Alerts page and press Connect.
+The token is saved only in data/alerts.json on your PC.

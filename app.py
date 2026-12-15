@@ -434,6 +434,18 @@ def alerts_info():
     return {"channels": NOTIFIER.channels(), "history": NOTIFIER.history[-15:], "topic": alerts_mod.get_topic()}
 
 
+@app.post("/api/alerts/telegram")
+def alerts_telegram(body: dict = Body(default={})):
+    try:
+        r = alerts_mod.telegram_connect(str(body.get("token", "")))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(502, f"Could not reach Telegram: {e}")
+    rec = NOTIFIER.send("Connected. You will get ORB Platform alerts here (paper money only, no orders).")
+    return {"chat_id": r["chat_id"], "sent_to": rec["sent_to"], "errors": rec["errors"]}
+
+
 @app.post("/api/alerts/topic")
 def alerts_topic(body: dict = Body(default={})):
     try:

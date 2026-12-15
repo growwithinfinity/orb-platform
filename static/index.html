@@ -273,7 +273,14 @@
   <!-- ===================== ALERTS ===================== -->
   <div class="page" id="p-alerts">
     <section class="card">
-      <h2>Phone alerts (free)</h2>
+      <h2>Telegram alerts (free, works well on iPhone)</h2>
+      <ol style="color:var(--mute);margin:0 0 10px 18px;padding:0;line-height:1.7">
+        <li>In Telegram, search <b>@BotFather</b>, press START, send <b>/newbot</b>, give it any name and a username ending in <b>bot</b>.</li>
+        <li>BotFather replies with a token like <b>123456789:AAH...</b>. Copy it.</li>
+        <li>Open your new bot in Telegram and press <b>START</b> (or send "hi").</li>
+        <li>Paste the token below and press <b>Connect</b>.</li></ol>
+      <div class="row"><input id="tgTok" type="password" placeholder="Paste bot token here" style="width:320px"><button onclick="tgConnect()">Connect Telegram</button><span id="tgInfo" style="color:var(--mute)"></span></div>
+      <h2 style="margin-top:22px">Phone alerts with ntfy (optional)</h2>
       <p style="margin:0 0 10px;color:var(--mute)">Get a message on your phone when the autopilot changes its mind. Paper money only, no orders. Free app: <b>ntfy</b>.</p>
       <ol style="color:var(--mute);margin:0 0 10px 18px;padding:0;line-height:1.7">
         <li>Install the free <b>ntfy</b> app on your phone (Play Store / App Store).</li>

@@ -220,6 +220,7 @@ async function loadJournal() {
     `<tr><td>${e.id}</td><td>${e.source}</td><td>${e.entry_ts.slice(0,16).replace("T"," ")}</td><td>${e.side}</td><td class="${cls(e.pnl)}">${fmt(e.pnl)}</td>
      <td><input id="n${e.id}" value="${(e.note||"").replace(/"/g,"&quot;")}" onchange="saveNote(${e.id})" style="min-width:260px"></td></tr>`)) : "<p style='color:var(--mute)'>Journal is empty.</p>";
 }
+async function tgConnect() { try { $("tgInfo").textContent = "Connecting..."; const r = await post("/api/alerts/telegram", {token: $("tgTok").value}); $("tgTok").value = ""; $("tgInfo").textContent = r.sent_to.includes("telegram") ? "Connected! Check Telegram for a message." : "Saved, but sending failed: " + r.errors.join("; "); } catch(e){ $("tgInfo").textContent = ""; err(e); } }
 async function makeTopic() { try { const r = await post("/api/alerts/topic", {}); $("topicName").textContent = r.topic; $("alertInfo").textContent = "Now subscribe to this exact name in the ntfy app, then press Send test alert."; } catch(e){ err(e); } }
 async function testAlert() { try { const r = await post("/api/alerts/test"); $("alertInfo").textContent = r.sent_to.length ? "Sent to: " + r.sent_to.join(", ") : "Logged in app only. Press Make my private topic first." + (r.errors.length ? " Errors: " + r.errors.join("; ") : ""); } catch(e){ err(e); } }
 
