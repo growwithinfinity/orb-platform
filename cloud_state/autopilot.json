@@ -1,0 +1,38 @@
+{
+ "capital": 1000000,
+ "kill_dd_pct": 15.0,
+ "strategies": [
+  {
+   "market": "NIFTY",
+   "strategy": "momentum",
+   "label": "Own it while the N-day return is positive",
+   "params": [
+    63
+   ],
+   "start": "2026-12-14",
+   "last": "2026-12-14",
+   "pos": 0,
+   "entry": null,
+   "equity": 1000000,
+   "bh_equity": 1000000,
+   "curve": [],
+   "trades": [],
+   "peak": 1000000,
+   "paused": false,
+   "view": {
+    "action": "BUY at next open",
+    "why": "Signal turned on at the last close.",
+    "signal_date": "2026-12-14",
+    "close": 25931.5
+   },
+   "last_alert_key": "2026-12-14:BUY at next open",
+   "days_followed": 0,
+   "drawdown_pct": 0.0,
+   "return_pct": 0.0,
+   "bh_return_pct": 0.0
+  }
+ ],
+ "paused": false,
+ "log": [],
+ "last_run": "2026-12-15T13:56:00+05:30"
+}
