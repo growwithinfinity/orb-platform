@@ -214,8 +214,8 @@ function showLab(r, which) {
   const badge = ok => `<span class="badge ${ok ? "up" : "dn"}">${ok ? "PASS" : "REJECTED"}</span>`;
   let h = `<p style="margin:0 0 8px"><b>${r.tested}</b> strategies tested, <b class="${r.passed ? "pos" : "neg"}">${r.passed} passed</b>. <span style="color:var(--mute)">Last run: ${r.ran_at || ""}</span></p>`;
   if (r.kind === "index") {
-    h += tbl(["Market", "Idea", "Return/yr", "Worst fall", "Sharpe", "Unseen blocks OK", "Buy&hold /yr", "Buy&hold fall", "Verdict"],
-      r.rows.map(x => `<tr><td><b>${x.market}</b></td><td>${x.label}</td><td>${x.cagr}%</td><td>${x.max_dd}%</td><td>${x.sharpe}</td><td>${x.blocks_ok}/4</td><td>${x.bh_cagr}%</td><td>${x.bh_dd}%</td><td>${badge(x.passed)}<br><small style="color:var(--mute)">${x.why}</small></td></tr>`));
+    h += tbl(["Market", "Idea", "Return/yr", "Worst fall", "Sharpe", "Unseen blocks OK", "Luck check", "Buy&hold /yr", "Buy&hold fall", "Verdict"],
+      r.rows.map(x => `<tr><td><b>${x.market}</b></td><td>${x.label}</td><td>${x.cagr}%</td><td>${x.max_dd}%</td><td>${x.sharpe}</td><td>${x.blocks_ok}/4</td><td>${x.luck == null ? "-" : (x.luck * 100).toFixed(0) + "% random"}</td><td>${x.bh_cagr}%</td><td>${x.bh_dd}%</td><td>${badge(x.passed)}<br><small style="color:var(--mute)">${x.why}</small></td></tr>`));
     r.rows.filter(x => x.passed).forEach(x => { const c = r.curves[x.market]; h += `<p style="margin:14px 0 4px"><b>${x.market}: ${x.label}</b> (green) vs buy &amp; hold (dashed)</p>${labSpark(c[x.strategy], c.buy_hold)}`; });
   } else {
     h += tbl(["Look-back", "Return/yr", "Worst fall", "Sharpe", "Equal-weight all stocks /yr", "Their Sharpe", "1st half Sharpe", "2nd half Sharpe", "Verdict"],

@@ -373,7 +373,7 @@ def test_lab_rejects_noise_and_has_no_lookahead():
     c = pd.Series(100 * np.exp(np.cumsum(rng.normal(0, 0.01, len(idx)))), index=idx)   # pure random walk
     d = pd.DataFrame({"open": c, "high": c * 1.003, "low": c * 0.997, "close": c})
     res = lab.index_lab({"NOISE": d})
-    assert res["tested"] == 6 and res["passed"] <= 1            # random data must not look like a winner
+    assert res["tested"] == len(lab.GRIDS) and res["passed"] == 0            # random data must not look like a winner
     # "today was an up day" is known at the close; trading it NEXT day must give no free profit on noise
     r = c.pct_change().fillna(0)
     known_today = (r > 0).astype(float)

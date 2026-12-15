@@ -20,7 +20,8 @@ def main() -> int:
     lab_state = storage.load("lab.json", {})
     st = autopilot.load()
     ran = lab_state.get("index", {}).get("ran_at")
-    stale = (not ran) or datetime.fromisoformat(ran).replace(tzinfo=None) < datetime.now() - timedelta(days=30)
+    stale = (not ran) or lab_state["index"].get("version") != lab.LAB_VERSION or \
+        datetime.fromisoformat(ran).replace(tzinfo=None) < datetime.now() - timedelta(days=30)
     if not st["strategies"] or stale:                       # first run, then re-check the research monthly
         res = lab.index_lab({"NIFTY": daily.index_daily("^NSEI"), "BANKNIFTY": daily.index_daily("^NSEBANK")})
         res["ran_at"] = datetime.now().isoformat(timespec="seconds")
@@ -28,7 +29,8 @@ def main() -> int:
         passed = {(r["market"], r["strategy"]) for r in res["rows"] if r["passed"]}
         for s in st["strategies"]:
             if (s["market"], s["strategy"]) not in passed:
-                out.append(f"Strategy Lab re-check: {s['market']} {s['strategy']} NO LONGER passes the tests. Consider stopping it.")
+                out.append(f"Strategy Lab re-check: {s['market']} {s['strategy']} does NOT pass the stricter luck test "
+                           f"(it may just be luck). It stays on PAPER trading as a live experiment only. Do not use real money on it.")
         autopilot.enroll(res["rows"], daily.index_daily)
         print(f"Lab: {res['passed']} of {res['tested']} passed.")
     st = autopilot.run(daily.index_daily)

@@ -20,7 +20,11 @@ GRIDS = {
     "momentum":  [(n,) for n in (63, 126, 252)],
     "rsi_dip":   [(a, b, c) for a in (2, 3) for b in (10, 20) for c in (65, 80)],
     "gap_fade":  [(x,) for x in (0.3, 0.5, 1.0)],
+    "bollinger": [(n, k) for n in (20, 50) for k in (1.5, 2.0)],
+    "calm_trend": [(n, v) for n in (100, 200) for v in (0.8, 1.0)],
+    "turn_month": [(a, b) for a in (1, 2, 3) for b in (1, 3)],
 }
+LAB_VERSION = 2          # bump when the tests get stricter so the cloud runner re-checks
 LABELS = {
     "trend_ma": "Own it while price is above its N-day average",
     "ma_cross": "Own it while fast average is above slow average",
@@ -28,6 +32,9 @@ LABELS = {
     "momentum": "Own it while the N-day return is positive",
     "rsi_dip": "Buy sharp dips inside an uptrend",
     "gap_fade": "Buy after a big gap down, hold 1 day",
+    "bollinger": "Buy when price drops far below its average, sell at the average",
+    "calm_trend": "Own the trend only while the market is calm (low volatility)",
+    "turn_month": "Own only around the turn of the month",
 }
 
 
@@ -50,7 +57,33 @@ def signal(fam: str, p: tuple, d: pd.DataFrame) -> pd.Series:
         return s.ffill().fillna(0)
     if fam == "gap_fade":
         return ((d["open"] / c.shift(1) - 1) < -p[0] / 100).astype(float)
+    if fam == "bollinger":
+        m, sd = c.rolling(p[0]).mean(), c.rolling(p[0]).std()
+        s = pd.Series(np.nan, index=c.index); s[c < m - p[1] * sd] = 1; s[c >= m] = 0
+        return s.ffill().fillna(0)
+    if fam == "calm_trend":
+        vol = c.pct_change().rolling(20).std() * np.sqrt(248)
+        return ((c > c.rolling(p[0]).mean()) & (vol < vol.rolling(250, min_periods=60).median() * p[1])).astype(float)
+    if fam == "turn_month":
+        ym = c.index.to_period("M"); pos = pd.Series(range(len(c)), index=c.index)
+        first = pos.groupby(ym).transform("min"); last = pos.groupby(ym).transform("max")
+        return (((pos - first) < p[0]) | ((last - pos) < p[1])).astype(float)
     raise ValueError(fam)
+
+
+def luck_check(r: pd.Series, pos: pd.Series, cost: float, n: int = 400, seed: int = 7) -> float:
+    """Share of RANDOM timings (the same position pattern, circularly shifted) that do as well as the strategy.
+    Small = the strategy's timing is hard to explain by luck. 1.0 = no better than random."""
+    pos = pos.shift(1).fillna(0).to_numpy(); rr = r.to_numpy(); m = len(rr)
+    if m < 100:
+        return 1.0
+    def sharpe(p):
+        s = p * rr - np.abs(np.diff(p, prepend=0.0)) * cost
+        sd = s.std()
+        return s.mean() / sd if sd > 0 else 0.0
+    base = sharpe(pos); rng = np.random.default_rng(seed)
+    hits = sum(sharpe(np.roll(pos, int(rng.integers(20, m - 20)))) >= base for _ in range(n))
+    return round((hits + 1) / (n + 1), 3)
 
 
 def perf(r: pd.Series, pos: pd.Series, cost: float) -> tuple[float, float, float]:
@@ -89,21 +122,24 @@ def index_lab(data: dict[str, pd.DataFrame], cost: float = COST_INDEX) -> dict:
                 blk = signal(fam, best, d).iloc[a:b]; full.iloc[a:b] = blk.values
                 ok += perf(r.iloc[a:b], blk, cost)[2] > 0
             res = perf(r.iloc[oo], full.iloc[oo], cost)
-            passed = ok >= 3 and res[2] > bh[2] + 0.1
+            luck = luck_check(r.iloc[oo], full.iloc[oo], cost)
+            passed = ok >= 3 and res[2] > bh[2] + 0.1 and luck <= 0.05
             why = ("passed" if passed else
-                   f"profitable in only {ok} of 4 unseen blocks" if ok < 3 else "does not beat buy & hold on risk-adjusted return")
+                   f"profitable in only {ok} of 4 unseen blocks" if ok < 3 else
+                   "does not beat buy & hold on risk-adjusted return" if res[2] <= bh[2] + 0.1 else
+                   f"could be luck: random timing does as well {luck * 100:.0f}% of the time")
             rows.append({"market": name, "strategy": fam, "label": LABELS[fam], "cagr": round(res[0] * 100, 1),
                          "max_dd": round(res[1] * 100, 1), "sharpe": round(res[2], 2), "blocks_ok": int(ok),
                          "bh_cagr": round(bh[0] * 100, 1), "bh_dd": round(bh[1] * 100, 1), "bh_sharpe": round(bh[2], 2),
-                         "passed": bool(passed), "why": why})
+                         "luck": luck, "passed": bool(passed), "why": why})
             if passed:
                 curves[name][fam] = _curve(r.iloc[oo], full.iloc[oo], cost)
     npass = sum(x["passed"] for x in rows)
-    return {"kind": "index", "tested": tests, "passed": npass, "rows": rows, "curves": curves,
+    return {"kind": "index", "version": LAB_VERSION, "tested": tests, "passed": npass, "rows": rows, "curves": curves,
             "period": [str(next(iter(data.values())).index[int(len(next(iter(data.values()))) * 0.4)].date()),
                        str(next(iter(data.values())).index[-1].date())],
-            "warning": ("With %d strategies tested, about 1 pass by pure luck is normal. Treat a lone pass as a "
-                        "candidate, not proof; the paper autopilot must confirm it live." % tests)}
+            "warning": ("With %d strategies tested, a lone pass can still be luck. 'Luck' is the share of random timings that "
+                        "do as well (lower is better, a pass needs 5%% or less). The paper autopilot must confirm it live." % tests)}
 
 
 def stock_momentum(closes: pd.DataFrame, top_n: int = 10, cost: float = COST_STOCK) -> dict:
