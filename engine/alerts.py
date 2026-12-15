@@ -53,7 +53,7 @@ class Notifier:
         try:
             if "ntfy" in self.channels():
                 urllib.request.urlopen(urllib.request.Request(
-                    "https://ntfy.sh/" + get_topic(), text.encode("utf-8"), {"Title": "ORB Platform"}), timeout=8)
+                    "https://ntfy.sh/" + get_topic(), text.encode("utf-8"), {"Title": "ORB Platform", "Priority": "high", "Tags": "chart_with_upwards_trend"}), timeout=8)
                 rec["sent_to"].append("ntfy")
         except Exception as e:
             rec["errors"].append(f"ntfy: {e}")
