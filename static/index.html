@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORB Trading Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="shell">
+
+<aside class="side">
+  <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04140d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M15 6h6v6"/></svg></div><div>ORB Platform<small>Opening-range trading lab</small></div></div>
+  <nav class="nav" id="nav">
+    <button class="nv on" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="t">Home</span></button>
+    <button class="nv" data-go="data"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="t">Data &amp; Strategy</span></button>
+    <button class="nv" data-go="market"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l6-4"/><circle cx="12" cy="12" r="1.5"/></svg><span class="t">Market scanner</span></button>
+    <button class="nv" data-go="lab"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/></svg><span class="t">Strategy Lab</span></button>
+    <button class="nv" data-go="auto"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9 16h6"/></svg><span class="t">Autopilot</span></button>
+    <button class="nv" data-go="ob"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg><span class="t">Order Blocks</span></button>
+    <button class="nv" data-go="tm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="t">Time Machine</span></button>
+    <button class="nv" data-go="trade"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="t">Paper &amp; Risk</span></button>
+    <button class="nv" data-go="journal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 8h6M9 12h6"/></svg><span class="t">Journal</span></button>
+    <button class="nv" data-go="alerts"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1112 0v6l2 2H4z"/><path d="M10 21h4"/></svg><span class="t">Alerts &amp; Live</span></button>
+  </nav>
+  <div class="foot"><b>Safety first.</b><br>Paper trading by default. Every real order needs your yes.</div>
+</aside>
+
+<div class="main">
+  <header class="top">
+    <h1 id="pageTitle">Home</h1>
+    <span class="sp"></span>
+    <span class="chip" id="mktChip"><span class="dot" id="mktDot"></span><span id="mktTxt">NSE</span></span>
+    <span class="chip" id="dataChip"><span class="dot"></span><span>No data loaded</span></span>
+    <button class="iconbtn" id="themeBtn" title="Switch light / dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </header>
+  <div class="ticker" id="ticker"><span class="empty">Run a market scan (Market scanner page) and real prices will scroll here.</span></div>
+
+  <div class="content">
+
+  <!-- ===================== HOME ===================== -->
+  <div class="page on" id="p-home">
+    <section class="hero">
+      <canvas id="heroCanvas"></canvas><div class="fade"></div>
+      <div class="copy">
+        <div class="tag">Opening range &middot; risk gate &middot; time machine</div>
+        <h2>Trade the opening range, <span class="serif">with proof.</span></h2>
+        <p>Backtest on real Nifty data, check the odds before you risk a rupee, scan the market, and paper trade with your approval on every order.</p>
+        <div class="cta">
+          <button class="big" onclick="quickLoad()">Load real Nifty data</button>
+          <button class="big alt" onclick="quickBacktest()">Run backtest</button>
+          <button class="big alt" onclick="go('market');runScan(false)">Scan market</button>
+        </div>
+      </div>
+      <div class="illus">animation is illustrative, not live data</div>
+    </section>
+
+    <div class="kpis">
+      <div class="card kpi lift"><small>Backtest net P&amp;L</small><div class="v" id="kPnl">&mdash;</div><div class="glow" style="background:var(--green)"></div></div>
+      <div class="card kpi lift"><small>Win rate</small><div class="v" id="kWin">&mdash;</div><div class="glow" style="background:var(--blue)"></div></div>
+      <div class="card kpi lift"><small>Profit factor</small><div class="v" id="kPf">&mdash;</div><div class="glow" style="background:var(--amber)"></div></div>
+      <div class="card kpi lift"><small>Market breadth (last scan)</small><div class="v" id="kBreadth">&mdash;</div><div class="glow" style="background:var(--red)"></div></div>
+      <div class="card kpi lift"><small>Today's budget</small><div class="v" id="kBudget">&mdash;</div><div class="glow" style="background:var(--green)"></div></div>
+    </div>
+
+    <section class="card">
+      <h2>Your path to a trade</h2>
+      <div class="steps">
+        <div class="step" id="stData" onclick="go('data')"><b>Load data</b><small>Real Nifty candles</small></div>
+        <div class="step" id="stBt" onclick="go('data')"><b>Backtest</b><small>Strategy on history</small></div>
+        <div class="step" id="stTm" onclick="go('tm')"><b>Time Machine</b><small>Odds before risking money</small></div>
+        <div class="step" id="stScan" onclick="go('market')"><b>Scan market</b><small>Stocks breaking out</small></div>
+        <div class="step" id="stPaper" onclick="go('trade')"><b>Paper trade</b><small>With your approval</small></div>
+      </div>
+    </section>
+
+    <section class="card" id="homeEq" style="display:none">
+      <h2>Latest backtest equity</h2>
+      <svg class="chart" id="homeChart" viewBox="0 0 1000 240" preserveAspectRatio="none"></svg>
+    </section>
+  </div>
+
+  <!-- ===================== DATA & STRATEGY ===================== -->
+  <div class="page" id="p-data">
+    <section class="card">
+      <h2>1 &middot; Data</h2>
+      <div class="row">
+        <div><label>Synthetic days</label><input id="synDays" type="number" value="250" style="width:100px"></div>
+        <button class="alt" onclick="loadSynthetic()">Generate synthetic</button>
+        <div><label>Upload CSV (datetime,open,high,low,close)</label><input id="csv" type="file" accept=".csv"></div>
+        <button class="alt" onclick="uploadCsv()">Upload</button>
+        <input id="upTok" type="password" placeholder="Paste Upstox token here" style="width:220px">
+        <button onclick="saveUpstoxToken()">Save token</button>
+        <button onclick="loadUpstox()" title="Real Upstox data: 2+ years of 15m Nifty. Needs upstox_token.txt">Fetch Upstox Nifty (2.5 yrs)</button>
+        <button onclick="loadYahoo()" title="Needs internet. Only ~55 days of 15m data.">Fetch Yahoo ^NSEI</button>
+        <button class="ok" onclick="updateStore()" title="Free. Downloads latest ~55 days and ADDS them to your saved history. Click it every 2-3 weeks.">Update saved history (free)</button>
+        <button class="alt" onclick="loadStore()">Load saved history</button>
+      </div>
+      <div id="dataInfo" class="banner warn">No data loaded.</div>
+    </section>
+
+    <section class="card">
+      <h2>2 &middot; Strategy settings</h2>
+      <div class="grid" id="cfgGrid"></div>
+      <h3>Risk gate &amp; position sizing</h3>
+      <div class="grid" id="riskGrid"></div>
+      <div class="row" style="margin-top:16px">
+        <button id="runBtn" class="big" onclick="runBacktest()">Run backtest</button>
+        <button class="alt" onclick="runCompare()">Compare SL / target variants</button>
+        <button class="alt" onclick="runOOS()">Out-of-sample test</button>
+        <button class="alt" onclick="exportPine()">Export TradingView Pine Script</button>
+        <span id="runMsg" style="color:var(--mute)"></span>
+      </div>
+      <div id="pineBox" style="display:none;margin-top:14px">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><span style="color:var(--mute)">Paste into TradingView &rarr; Pine Editor &rarr; Add to chart (works on a free account). Not tested inside TradingView yet: if it shows an error, send me the message.</span><button class="alt" onclick="copyPine()">Copy code</button></div>
+        <div class="code" id="pineCode"></div>
+      </div>
+    </section>
+
+    <section class="card" id="resultCard" style="display:none">
+      <h2>3 &middot; Backtest result</h2>
+      <div id="synthWarn"></div><div id="haltWarn"></div>
+      <div class="grid" id="metrics"></div>
+      <h3>Equity curve</h3>
+      <svg class="chart" id="chart" viewBox="0 0 1000 240" preserveAspectRatio="none"></svg>
+      <div class="tabs" id="resTabs"></div>
+      <div id="resBody" class="scroll"></div>
+    </section>
+
+    <section class="card" id="cmpCard" style="display:none">
+      <h2>Comparison &amp; out-of-sample</h2>
+      <div id="cmpBody"></div>
+    </section>
+  </div>
+
+  <!-- ===================== MARKET ===================== -->
+  <div class="page" id="p-market">
+    <section class="card">
+      <h2>Market scanner</h2>
+      <div class="banner warn" style="margin-top:0">Free, delayed Yahoo prices. This is a price and volume screen, not real order-flow data. Live depth needs a broker feed.</div>
+      <div class="row" style="margin-top:14px">
+        <button onclick="runScan(false)">Scan F&amp;O stocks</button>
+        <button class="alt" onclick="runScan(true)">Scan my watchlist</button>
+        <button class="alt" onclick="runOrb(false)">Opening-range scan (today)</button>
+        <button class="alt" onclick="runOrb(true)">Opening-range: watchlist</button>
+        <button class="alt" onclick="runNews(true)">News: watchlist</button>
+        <button class="alt" onclick="runNews(false)">News: top stocks</button>
+        <div style="margin-left:auto"><label>Add to watchlist</label><input id="wlSym" placeholder="e.g. RELIANCE" style="width:150px" onkeydown="if(event.key==='Enter')wlAdd()"></div>
+        <button class="alt" onclick="wlAdd()">Add</button>
+      </div>
+      <div id="wlOut" style="margin-top:10px;color:var(--mute)"></div>
+    </section>
+
+    <section class="card">
+      <h2>Market breadth &amp; heatmap</h2>
+      <div class="mkt">
+        <div class="flowbox" id="flowBox"><canvas id="flowCanvas"></canvas><div class="empty" id="flowEmpty">Run a scan to animate real market breadth: how many stocks are being bought vs sold.</div></div>
+        <div class="heat" id="heat"><div class="empty">The heatmap fills with real stocks after a scan. Bigger tile = stronger move.</div></div>
+      </div>
+      <div class="detail" id="tileDetail"></div>
+    </section>
+
+    <section class="card"><h2>Trade ideas from the scan</h2><div id="scanOut"><p style="color:var(--mute);margin:0">Nothing yet. Click "Scan F&amp;O stocks".</p></div></section>
+    <section class="card"><h2>Opening-range breakouts (today)</h2><div id="orbOut"><p style="color:var(--mute);margin:0">Click "Opening-range scan (today)". On weekends it shows Friday.</p></div></section>
+    <section class="card news"><h2>News monitor</h2><div id="newsOut"><p style="color:var(--mute);margin:0">Click "News: top stocks" or add stocks to your watchlist first.</p></div></section>
+  </div>
+
+  <!-- ===================== TIME MACHINE ===================== -->
+  <div class="page" id="p-lab">
+    <section class="card">
+      <h2>Strategy Lab <small style="color:var(--mute);font-weight:400">automatic research, judged only on data the strategy never saw</small></h2>
+      <p style="margin:0 0 10px;color:var(--mute)">The lab tries many ideas on real history. An idea passes only if it makes money in most unseen periods AND beats simply holding. Most ideas fail. That is the lab doing its job.</p>
+      <div class="row"><button onclick="runLab('index')">Test index strategies (Nifty, Bank Nifty)</button><button class="alt" onclick="runLab('stocks')">Test stock momentum (55 stocks)</button></div>
+      <div id="labOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-auto">
+    <section class="card">
+      <h2>Paper Autopilot <span class="badge up">PAPER MONEY ONLY</span></h2>
+      <p style="margin:0 0 10px;color:var(--mute)">Follows only strategies that PASSED the Strategy Lab, using real prices and fake money. It starts flat today, so every result is real forward proof. It cannot place real orders.</p>
+      <div class="row"><button onclick="autoEnroll()">Start autopilot (follow passed strategies)</button><button class="alt" onclick="autoRun()">Check now</button><button class="alt" onclick="autoReset()">Reset</button></div>
+      <div id="autoOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-ob">
+    <section class="card obwrap">
+      <div class="obhead">
+        <div><h2 style="margin:0">Order Block Terminal <span class="badge up" id="obLive">LIVE</span></h2>
+          <small style="color:var(--mute)">Real Upstox prices, VWAP, volume, pending orders and order book. Items marked ~ are estimates.</small></div>
+        <div class="obctl">
+          <div class="chips" id="obFilter"><button class="on" data-f="all">All</button><button data-f="BUY">Buy flow</button><button data-f="SELL">Sell flow</button><button data-f="near">Near block</button></div>
+          <select id="obSort"><option value="flow">Sort: strongest flow</option><option value="chg">Biggest move</option><option value="vol">Volume</option><option value="near">Closest to block</option></select>
+          <input id="obSearch" placeholder="Search stock" style="width:130px">
+        </div>
+      </div>
+      <div id="obStat" class="obstat"></div>
+      <div id="obDetail"></div>
+      <div id="obGrid" class="obgrid" style="margin-top:12px"><div class="empty">Loading real data...</div></div>
+      <div class="oblegend"><span><i style="background:var(--green)"></i> buying</span><span><i style="background:var(--red)"></i> selling</span><span><i style="background:var(--amber)"></i> POC (most traded price)</span><span><i style="background:var(--blue)"></i> VWAP</span><span><i style="background:#fff"></i> last price</span><span><i style="background:rgba(25,229,140,.28);border:1px solid var(--green)"></i> order block zone (~)</span></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-tm">
+    <section class="card">
+      <h2>Time Machine &middot; simulations, not predictions</h2>
+      <div class="two">
+        <div>
+          <h3 style="margin-top:0">A. How lucky was my backtest?</h3>
+          <p style="color:var(--mute);margin:0 0 10px">Reshuffles your backtest trades 10,000 times to show the range of results the same edge could give.</p>
+          <div class="row"><div><label>Future trades</label><input id="mcH" type="number" value="100" style="width:100px"></div>
+          <div><label>Alert if drawdown &gt; %</label><input id="mcRuin" type="number" value="10" style="width:100px"></div>
+          <button onclick="runMC()">Run simulation</button></div>
+          <div id="mcOut" style="margin-top:12px"></div>
+        </div>
+        <div>
+          <h3 style="margin-top:0">B. Replay the day for a planned trade</h3>
+          <p style="color:var(--mute);margin:0 0 10px">Replays every past day from the entry time, plus 10,000 simulated sessions, and gives a verdict.</p>
+          <div class="row">
+            <div><label>Side</label><select id="tmSide"><option>long</option><option>short</option></select></div>
+            <div><label>Entry</label><input id="tmEntry" type="number" step="any" value="24000" style="width:100px"></div>
+            <div><label>Stop</label><input id="tmSl" type="number" step="any" value="23880" style="width:100px"></div>
+            <div><label>Target</label><input id="tmTp" type="number" step="any" value="24240" style="width:100px"></div>
+            <div><label>Entry time</label><input id="tmTime" value="10:00" style="width:80px"></div>
+            <button onclick="runDay()">Replay</button>
+          </div>
+          <div id="dayOut" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== PAPER & RISK ===================== -->
+  <div class="page" id="p-trade">
+    <section class="card">
+      <h2>Paper trading &middot; same strategy, same risk gate, simulated broker</h2>
+      <div class="row">
+        <div><label>Order approval</label><select id="reqAppr"><option value="0">Automatic</option><option value="1">I approve every entry</option></select></div>
+        <button onclick="paperReset()">Start / reset session</button>
+        <div><label>Replay last N days</label><input id="repDays" type="number" value="5" style="width:90px"></div>
+        <button class="alt" onclick="paperReplay(false)">Replay bar-by-bar</button>
+        <button class="alt" id="resumeBtn" onclick="paperReplay(true)" style="display:none">Continue replay</button>
+        <button class="alt" onclick="paperState()">Refresh</button>
+        <button class="alt" onclick="importPaper()">Save paper trades to journal</button>
+      </div>
+      <div id="paper" style="margin-top:12px"><pre>No session.</pre></div>
+    </section>
+    <section class="card">
+      <h2>Daily budget</h2>
+      <div class="row">
+        <div><label>Capital</label><input id="bCap" type="number" style="width:120px"></div>
+        <div><label>Max loss / day</label><input id="bDay" type="number" style="width:120px"></div>
+        <div><label>Max loss / trade</label><input id="bTrade" type="number" style="width:120px"></div>
+        <div><label>Max trades / day</label><input id="bN" type="number" style="width:100px"></div>
+        <button class="alt" onclick="budgetSave()">Save budget</button>
+      </div>
+      <div id="budgetOut" style="margin-top:10px"></div>
+    </section>
+  </div>
+
+  <!-- ===================== JOURNAL ===================== -->
+  <div class="page" id="p-journal">
+    <section class="card">
+      <h2>Journal</h2>
+      <div class="row"><button class="alt" onclick="importBt()">Save last backtest trades to journal</button><button class="alt" onclick="loadJournal()">Refresh</button></div>
+      <div class="scroll" id="journal" style="margin-top:12px"></div>
+    </section>
+  </div>
+
+  <!-- ===================== ALERTS ===================== -->
+  <div class="page" id="p-alerts">
+    <section class="card">
+      <h2>Alerts &amp; live trading</h2>
+      <div class="row"><button class="alt" onclick="testAlert()">Send test alert</button><span id="alertInfo" style="color:var(--mute)"></span></div>
+      <div id="live" class="banner warn">Checking...</div>
+    </section>
+  </div>
+
+  </div>
+</div>
+</div>
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+<script src="/static/fx.js"></script>
+</body>
+</html>

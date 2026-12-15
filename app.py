@@ -1,0 +1,509 @@
+"""Web server:  uvicorn app:app --reload   ->  http://127.0.0.1:8000"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pandas as pd
+from fastapi import Body, FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from engine import data as D
+from engine import analysis, autopilot, budget, journal, lab, orderblock, news, orbscan, scanner, storage, store, upstox, watchlist
+from engine.alerts import Notifier
+from engine.backtest import run_backtest
+from engine.paper import Session
+from engine.pine import to_pine
+from engine.risk import RiskConfig
+from engine.stats import trade_stats
+from engine.strategy import ORBConfig
+from engine.timemachine import day_replay, trades_monte_carlo
+
+app = FastAPI(title="ORB Trading Platform")
+
+
+@app.on_event("startup")
+def _auto_thread():
+    """While the dashboard is open, check once after each market close (paper only)."""
+    import threading, time as _t
+    from datetime import datetime
+    if os.getenv("ORB_NO_BG"):
+        return
+
+    def loop():
+        while True:
+            try:
+                now = datetime.now(autopilot.IST)
+                st = autopilot.load()
+                done = str(st.get("last_run", ""))[:10] == str(now.date())
+                if st["strategies"] and now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and not done:
+                    autopilot.run(_fetch_daily)
+            except Exception:
+                pass
+            _t.sleep(900)
+    threading.Thread(target=loop, daemon=True).start()
+STATIC = Path(__file__).parent / "static"
+STATE: dict = {"df": None, "source": None, "paper": None, "last_bt": None, "replay_queue": []}
+NOTIFIER = Notifier()
+
+
+def _need_data() -> pd.DataFrame:
+    if STATE["df"] is None:
+        raise HTTPException(400, "Load data first (synthetic, CSV upload or Yahoo).")
+    return STATE["df"]
+
+
+def _data_info() -> dict:
+    df = STATE["df"]
+    if df is None:
+        return {"loaded": False}
+    return {"loaded": True, "source": STATE["source"], "bars": len(df),
+            "days": int(df.index.normalize().nunique()), "bar_minutes": D.bar_minutes(df),
+            "from": df.index[0].isoformat(), "to": df.index[-1].isoformat(),
+            "synthetic": STATE["source"].startswith("synthetic")}
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+# ---------------- data ----------------
+@app.get("/api/data")
+def data_info():
+    return _data_info()
+
+
+@app.post("/api/data/synthetic")
+def data_synthetic(body: dict = Body(default={})):
+    days = int(body.get("days", 250))
+    if not 20 <= days <= 2000:
+        raise HTTPException(400, "days must be 20-2000")
+    STATE["df"], STATE["source"] = D.synthetic(days=days), f"synthetic ({days} days, NOT real data)"
+    return _data_info()
+
+
+@app.post("/api/data/upload")
+async def data_upload(file: UploadFile = File(...)):
+    try:
+        STATE["df"] = D.load_csv(await file.read())
+    except Exception as e:
+        raise HTTPException(400, f"Bad CSV: {e}")
+    STATE["source"] = f"csv: {file.filename}"
+    return _data_info()
+
+
+@app.post("/api/data/yahoo")
+def data_yahoo(body: dict = Body(default={})):
+    try:
+        STATE["df"] = D.fetch_yahoo(body.get("symbol", "^NSEI"), body.get("interval", "15m"), int(body.get("days", 55)))
+    except Exception as e:
+        raise HTTPException(502, f"Yahoo fetch failed: {e}")
+    STATE["source"] = f"yahoo: {body.get('symbol', '^NSEI')}"
+    return _data_info()
+
+
+@app.get("/api/upstox/status")
+def upstox_status():
+    return upstox.status()
+
+
+@app.post("/api/upstox/token")
+def upstox_token(body: dict = Body(default={})):
+    t = str(body.get("token", "")).strip()
+    if len(t) < 40 or " " in t:
+        raise HTTPException(400, "That does not look like a token. Copy the whole token from Upstox.")
+    (Path(__file__).parent / "upstox_token.txt").write_text(t)
+    return upstox.status()
+
+
+@app.post("/api/data/upstox")
+def data_upstox(body: dict = Body(default={})):
+    sym, iv = body.get("symbol", "^NSEI"), body.get("interval", "15m")
+    try:
+        df = upstox.fetch_candles(sym, iv, int(body.get("days", 900)))
+    except Exception as e:
+        raise HTTPException(502, f"Upstox fetch failed: {e}")
+    if iv != "1d":
+        df = df.between_time("09:15", "15:29")
+    STATE["df"] = df[["open", "high", "low", "close"]]
+    STATE["source"] = f"upstox: {sym}"
+    return _data_info()
+
+
+@app.get("/api/upstox/depth/{symbol}")
+def upstox_depth(symbol: str):
+    try:
+        q = upstox.quote_depth(upstox.instrument_key(symbol))
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    return {"symbol": symbol, "ohlc": q.get("ohlc"), "depth": q.get("depth"),
+            "ltp": q.get("last_price"), "volume": q.get("volume"),
+            "total_buy": q.get("total_buy_quantity"), "total_sell": q.get("total_sell_quantity")}
+
+
+def _index_daily(sym: str) -> pd.DataFrame:
+    try:
+        d = upstox.fetch_candles(sym, "1d", 3000)
+    except Exception:
+        import yfinance as yf
+        raw = yf.download(sym, period="max", interval="1d", auto_adjust=False, progress=False)
+        raw.columns = [c[0].lower() if isinstance(c, tuple) else str(c).lower() for c in raw.columns]
+        d = raw[["open", "high", "low", "close"]].dropna()
+    d = d.copy(); d.index = pd.DatetimeIndex(d.index).tz_localize(None).normalize()   # keep the local (IST) date
+    return d[d.index >= "2012-01-01"]
+
+
+@app.post("/api/lab/run")
+def lab_run(body: dict = Body(default={})):
+    which = body.get("which", "index")
+    try:
+        if which == "index":
+            res = lab.index_lab({"NIFTY": _index_daily("^NSEI"), "BANKNIFTY": _index_daily("^NSEBANK")})
+        else:
+            raw = scanner.fetch_daily(scanner.UNIVERSE, 3800)
+            res = lab.stock_momentum(pd.DataFrame({k: v["close"] for k, v in raw.items()}), int(body.get("top_n", 10)))
+    except Exception as e:
+        raise HTTPException(502, f"Lab run failed: {e}")
+    res["ran_at"] = pd.Timestamp.now(tz="Asia/Kolkata").isoformat(timespec="seconds")
+    saved = storage.load("lab.json", {}); saved[which] = res; storage.save("lab.json", saved)
+    return res
+
+
+def _fetch_daily(sym: str) -> pd.DataFrame:
+    return _index_daily(sym)
+
+
+@app.get("/api/ob/snapshot")
+def ob_snapshot():
+    try:
+        return orderblock.snapshot()
+    except Exception as e:
+        raise HTTPException(502, f"Order block data failed: {e}. Is the Upstox token saved (Data & Strategy page)?")
+
+
+@app.get("/api/auto/state")
+def auto_state():
+    return autopilot.load()
+
+
+@app.post("/api/auto/enroll")
+def auto_enroll(body: dict = Body(default={})):
+    rows = (storage.load("lab.json", {}).get("index") or {}).get("rows", [])
+    if not any(r["passed"] for r in rows):
+        raise HTTPException(400, "Run the Strategy Lab first. No strategy has passed yet, so there is nothing to follow.")
+    try:
+        autopilot.enroll(rows, _fetch_daily, body.get("capital"))
+        return autopilot.run(_fetch_daily)
+    except Exception as e:
+        raise HTTPException(502, f"Autopilot failed: {e}")
+
+
+@app.post("/api/auto/run")
+def auto_run():
+    try:
+        return autopilot.run(_fetch_daily)
+    except Exception as e:
+        raise HTTPException(502, f"Autopilot failed: {e}")
+
+
+@app.post("/api/auto/reset")
+def auto_reset():
+    return autopilot.reset()
+
+
+@app.get("/api/lab/last")
+def lab_last():
+    return storage.load("lab.json", {})
+
+
+# ---------------- helpers ----------------
+def _cfgs(body: dict):
+    try:
+        return ORBConfig.from_dict(body.get("config", {})), RiskConfig.from_dict(body.get("risk", {})), float(body.get("capital", 1_000_000))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, str(e))
+
+
+def _last_bt() -> dict:
+    if STATE["last_bt"] is None:
+        raise HTTPException(400, "Run a backtest first.")
+    return STATE["last_bt"]
+
+
+@app.post("/api/data/store/update")
+def data_store_update(body: dict = Body(default={})):
+    """Free: download latest ~55 days from Yahoo and MERGE into the saved history, then load it all."""
+    try:
+        new = D.fetch_yahoo(body.get("symbol", "^NSEI"), "15m", 55)
+    except Exception as e:
+        raise HTTPException(502, f"Yahoo fetch failed: {e}")
+    before = store.load()
+    both = store.merge(new)
+    STATE["df"], STATE["source"] = both, "saved history (Yahoo, merged)"
+    info = _data_info()
+    info["added_bars"] = len(both) - (0 if before is None else len(before))
+    return info
+
+
+@app.post("/api/data/store/load")
+def data_store_load():
+    df = store.load()
+    if df is None:
+        raise HTTPException(400, "No saved history yet. Click 'Update saved history' first.")
+    STATE["df"], STATE["source"] = df, "saved history (Yahoo, merged)"
+    return _data_info()
+
+
+# ---------------- backtest ----------------
+@app.post("/api/backtest")
+def backtest(body: dict = Body(default={})):
+    df = _need_data()
+    cfg, risk, capital = _cfgs(body)
+    res = run_backtest(df, cfg, capital, risk)
+    res["data"] = _data_info()
+    res["stats"] = trade_stats(res["trades"])
+    STATE["last_bt"] = {"trades": res["trades"], "capital": capital}
+    return res
+
+
+@app.post("/api/compare")
+def compare(body: dict = Body(default={})):
+    df = _need_data()
+    cfg, risk, capital = _cfgs(body)
+    return {"rows": analysis.compare(df, cfg, risk, capital),
+            "warning": "Trying many variants on the same data makes the best one look better than it is. "
+                       "Confirm any winner with the out-of-sample test."}
+
+
+@app.post("/api/outofsample")
+def outofsample(body: dict = Body(default={})):
+    df = _need_data()
+    cfg, risk, capital = _cfgs(body)
+    try:
+        return analysis.out_of_sample(df, cfg, risk, capital, float(body.get("train_frac", 0.7)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------- time machine ----------------
+@app.post("/api/timemachine/trades")
+def tm_trades(body: dict = Body(default={})):
+    bt = _last_bt()
+    try:
+        return trades_monte_carlo(bt["trades"], bt["capital"], int(body.get("n_sims", 10000)),
+                                  body.get("horizon"), float(body.get("ruin_pct", 10)))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/timemachine/day")
+def tm_day(body: dict = Body(default={})):
+    df = _need_data()
+    try:
+        tp = body.get("tp")
+        return day_replay(df, body.get("side", "long"), float(body["entry"]), float(body["sl"]),
+                          None if tp in (None, "") else float(tp), body.get("entry_time", "10:00"),
+                          body.get("exit_time", "14:30"))
+    except (ValueError, KeyError) as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------------- journal ----------------
+@app.get("/api/journal")
+def journal_list():
+    return {"entries": journal.list_entries()}
+
+
+@app.post("/api/journal/import")
+def journal_import(body: dict = Body(default={})):
+    src = body.get("source", "backtest")
+    if src == "paper":
+        s = STATE["paper"]
+        if s is None:
+            raise HTTPException(400, "No paper session")
+        trades = [{**t, "cost": 0, "gross": t["pnl"], "r": 0, "risk": 0} for t in s.broker.closed]
+    else:
+        trades = _last_bt()["trades"]
+    return {"added": journal.import_trades(trades, src)}
+
+
+@app.post("/api/journal/note")
+def journal_note(body: dict = Body(...)):
+    try:
+        return journal.set_note(int(body["id"]), str(body.get("note", "")))
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+
+
+# ---------------- paper trading ----------------
+@app.post("/api/paper/reset")
+def paper_reset(body: dict = Body(default={})):
+    df = _need_data()
+    cfg, risk, capital = _cfgs(body)
+    STATE["replay_queue"] = []
+    STATE["paper"] = Session(cfg, D.bar_minutes(df), capital=capital, risk=risk,
+                             require_approval=bool(body.get("require_approval", False)), notifier=NOTIFIER)
+    return STATE["paper"].state()
+
+
+def _paper() -> Session:
+    if STATE["paper"] is None:
+        raise HTTPException(400, "Start a paper session first")
+    return STATE["paper"]
+
+
+@app.post("/api/paper/bar")
+def paper_bar(body: dict = Body(...)):
+    s = _paper()
+    ts = pd.Timestamp(body["ts"])
+    ts = ts.tz_localize(D.TZ) if ts.tzinfo is None else ts.tz_convert(D.TZ)
+    s.feed(ts.to_pydatetime(), *(float(body[k]) for k in ("open", "high", "low", "close")))
+    return s.state()
+
+
+@app.post("/api/paper/replay")
+def paper_replay(body: dict = Body(default={})):
+    """Replay the last N loaded days bar-by-bar through the paper session (a dry run of live mode).
+    In approval mode it PAUSES at each new entry so you can approve/reject, then resume with {"resume": true}."""
+    df, s = _need_data(), _paper()
+    if body.get("resume"):
+        if any(p["status"] == "pending" for p in s.pending.values()):
+            raise HTTPException(400, "Approve or reject the waiting order first.")
+        queue = STATE["replay_queue"]
+    else:
+        last_days = sorted(df.index.normalize().unique())[-int(body.get("days", 5)):]
+        part = df[df.index.normalize().isin(last_days)]
+        queue = list(zip(part.index, part["open"], part["high"], part["low"], part["close"]))
+        queue.reverse()                       # pop() from the end = oldest first
+        STATE["replay_queue"] = queue
+    while queue:
+        ts, o, h, l, c = queue.pop()
+        s.feed(ts.to_pydatetime(), o, h, l, c)
+        if s.require_approval and any(p["status"] == "pending" for p in s.pending.values()):
+            break
+    return {**s.state(), "replay_remaining": len(queue)}
+
+
+@app.post("/api/paper/approve/{pid}")
+def paper_approve(pid: int):
+    try:
+        _paper().approve(pid)
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    return _paper().state()
+
+
+@app.post("/api/paper/reject/{pid}")
+def paper_reject(pid: int):
+    try:
+        _paper().reject(pid)
+    except (KeyError, ValueError) as e:
+        raise HTTPException(400, str(e))
+    return _paper().state()
+
+
+@app.get("/api/paper/state")
+def paper_state():
+    s = STATE["paper"]
+    return s.state() if s else {"session": None}
+
+
+# ---------------- alerts / live ----------------
+@app.post("/api/alerts/test")
+def alerts_test():
+    return NOTIFIER.send("ORB platform test alert")
+
+
+@app.get("/api/alerts")
+def alerts_info():
+    return {"channels": NOTIFIER.channels(), "history": NOTIFIER.history[-15:]}
+
+
+@app.get("/api/live/status")
+def live_status():
+    return {"live_enabled": os.getenv("ORB_ALLOW_LIVE") == "1",
+            "note": "Live order placement is OFF by default. See engine/broker.py before enabling."}
+
+
+# ---------------- watchlist / budget / scanner ----------------
+@app.get("/api/watchlist")
+def wl_get():
+    return {"symbols": watchlist.get()}
+
+
+@app.post("/api/watchlist/add")
+def wl_add(body: dict = Body(default={})):
+    try:
+        return {"symbols": watchlist.add(str(body.get("symbol", "")))}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/watchlist/remove")
+def wl_remove(body: dict = Body(default={})):
+    try:
+        return {"symbols": watchlist.remove(str(body.get("symbol", "")))}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/budget")
+def budget_get():
+    return budget.status()
+
+
+@app.post("/api/budget")
+def budget_set(body: dict = Body(default={})):
+    try:
+        budget.set_settings(body)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return budget.status()
+
+
+@app.post("/api/scanner/run")
+def scanner_run(body: dict = Body(default={})):
+    symbols = body.get("symbols") or (watchlist.get() if body.get("watchlist") else scanner.UNIVERSE)
+    try:
+        data = scanner.fetch_daily([s.replace(".NS", "") for s in symbols])
+    except Exception as e:  # network / yfinance problems
+        raise HTTPException(502, f"Could not download prices: {e}")
+    if not data:
+        raise HTTPException(502, "No price data came back (internet or Yahoo problem).")
+    return scanner.scan(data, int(body.get("top", 20)))
+
+
+def _symbols(body: dict) -> list[str]:
+    syms = body.get("symbols") or (watchlist.get() if body.get("watchlist") else scanner.UNIVERSE)
+    return [s.replace(".NS", "") for s in syms]
+
+
+@app.post("/api/scanner/orb")
+def scanner_orb(body: dict = Body(default={})):
+    try:
+        data = orbscan.fetch_intraday(_symbols(body))
+    except Exception as e:
+        raise HTTPException(502, f"Could not download prices: {e}")
+    if not data:
+        raise HTTPException(502, "No intraday data came back (internet, Yahoo, or market closed for days).")
+    return orbscan.scan(data, int(body.get("or_minutes", 30)))
+
+
+@app.post("/api/news")
+def news_run(body: dict = Body(default={})):
+    syms = body.get("symbols") or (watchlist.get() if body.get("watchlist") else scanner.UNIVERSE[:10])
+    return news.monitor(syms, int(body.get("hours", 24)))
+
+
+@app.post("/api/pine")
+def pine_export(body: dict = Body(default={})):
+    cfg_in = {k: v for k, v in (body.get("config") or {}).items() if k in ORBConfig.__dataclass_fields__}
+    try:
+        return {"code": to_pine(ORBConfig(**cfg_in), float(body.get("capital", 1_000_000)))}
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, str(e))

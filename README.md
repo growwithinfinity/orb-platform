@@ -1,1 +1,66 @@
-# orb-platform
+# ORB Trading Platform
+
+Opening Range Breakout (Nifty): backtest -> risk gate -> time machine -> paper (with approval) -> guarded live.
+
+## Run (Windows)
+Install Python (python.org, tick "Add python.exe to PATH"), extract the zip, double-click run.bat.
+Browser opens http://127.0.0.1:8000. Keep the black window open.
+
+## What is inside
+- engine/strategy.py   ORB rules (+ optional EMA trend filter, max-range filter, no-target mode)
+- engine/risk.py       Risk gate: max loss/trade, max daily loss, drawdown kill switch, lot-based sizing
+- engine/executor.py   strategy + risk gate + accounting - ONE code path for backtest AND paper
+- engine/backtest.py   metrics (PnL, drawdown, win rate, profit factor, avg R, costs)
+- engine/timemachine.py  (A) Monte Carlo on your trades, (B) replay a planned trade across every past day
+- engine/stats.py      by month / weekday / side / exit, Sharpe, t-stat (luck vs edge)
+- engine/analysis.py   SL/target variant comparison, train/test (out-of-sample) split
+- engine/paper.py      paper session, optional "I approve every entry" mode
+- engine/journal.py    journal saved in data/journal.json
+- engine/alerts.py     in-app log; Telegram / ntfy if env vars set
+- engine/broker.py     PaperBroker + guarded KiteBroker (UNTESTED, OFF by default)
+- tools/fetch_groww.py    download Nifty 15-minute candles from Groww's Trading API (docs-verified)
+- tools/fetch_zerodha.py  same for Zerodha Kite Connect (untested)
+
+## Real data
+Upload CSV (datetime,open,high,low,close). Also accepted: unix-time column, or separate Date + Time columns.
+Need at least ~1 year (200+ trading days) before trusting any result.
+
+## Live trading
+OFF. No live market-data feed is built, so the dashboard cannot send real orders. KiteBroker needs
+ORB_ALLOW_LIVE=1, KITE_API_KEY, KITE_ACCESS_TOKEN and is untested. Paper trade for weeks first.
+
+## Tests
+    py -m pytest -q
+
+## New dashboard (v6)
+Left menu: Home, Data & Strategy, Market scanner, Time Machine, Paper & Risk, Journal, Alerts & Live.
+Light/dark switch (sun icon, top right). Hero and market-flow animations are decorative; the heatmap, ticker and
+breadth counts use real scan data only. "Export TradingView Pine Script" is on the Data & Strategy page.
+
+## Real Upstox data (free, read-only)
+1. Upstox -> account.upstox.com/developer/apps -> Analytics tab -> Generate Token (valid 1 year, cannot place orders).
+2. Create a text file named `upstox_token.txt` in this folder. Paste ONLY the token in it. Never share it.
+3. Run `run.bat`, open Data & Strategy, click "Fetch Upstox Nifty (2.5 yrs)".
+Gives about 610 trading days of 15-minute Nifty candles, versus 55 days from Yahoo.
+
+## Strategy Lab (new)
+Page "Strategy Lab": automatic research. Every idea is judged only on data it never saw (walk-forward).
+An idea passes only if it is profitable in >=3 of 4 unseen blocks and beats buy & hold on Sharpe by 0.1+.
+Most ideas fail; that is the point. Stock momentum shows a survivorship-bias warning (today's stocks only).
+
+## Paper Autopilot (new)
+Page "Autopilot": follows ONLY strategies that passed the Strategy Lab, with fake money and real prices.
+Starts flat on the day you press Start, so results are real forward proof. It cannot place real orders.
+Checks automatically after 15:45 IST while the dashboard is open; if the PC was off it catches up the missed days
+the next time you press "Check now". Kill switch pauses it at 15% paper drawdown.
+Keep the same folder (the `data` folder holds its history) - do not extract a new copy over it.
+
+## Order Block Terminal (new)
+Page "Order Blocks": ~58 NSE stocks as live tiles from real Upstox data (needs the token). Refreshes every 20 s.
+REAL: price, VWAP, volume, pending buy/sell orders, 5-level depth, volume-at-price (built from 5-min candles).
+ESTIMATE (marked ~): buy/sell split of traded volume (Upstox free feed has no aggressor flag) and order-block zones.
+Information only - it never places orders.
+
+## Auto-update
+`run.bat` runs `update.py` on every start: it downloads the latest code from GitHub and copies it over this folder.
+It never touches `data/`, `upstox_token.txt` or `run.bat`. If you are offline it just starts the version you have.
