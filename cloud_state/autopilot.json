@@ -10,29 +10,43 @@
     63
    ],
    "start": "2026-12-14",
-   "last": "2026-12-14",
-   "pos": 0,
-   "entry": null,
-   "equity": 1000000,
-   "bh_equity": 1000000,
-   "curve": [],
-   "trades": [],
+   "last": "2026-12-15",
+   "pos": 1,
+   "entry": 26017.2,
+   "equity": 995018.3493996279,
+   "bh_equity": 998808.3990513468,
+   "curve": [
+    [
+     "2026-12-15",
+     995018.35,
+     998808.4
+    ]
+   ],
+   "trades": [
+    {
+     "date": "2026-12-15",
+     "side": "BUY",
+     "price": 26017.2
+    }
+   ],
    "peak": 1000000,
    "paused": false,
    "view": {
-    "action": "BUY at next open",
-    "why": "Signal turned on at the last close.",
-    "signal_date": "2026-12-14",
-    "close": 25931.5
+    "action": "HOLD",
+    "why": "Signal still says own it.",
+    "signal_date": "2026-12-15",
+    "close": 25900.6
    },
-   "last_alert_key": "2026-12-14:BUY at next open",
-   "days_followed": 0,
-   "drawdown_pct": 0.0,
-   "return_pct": 0.0,
-   "bh_return_pct": 0.0
+   "last_alert_key": "2026-12-15:HOLD",
+   "days_followed": 1,
+   "drawdown_pct": 0.5,
+   "return_pct": -0.5,
+   "bh_return_pct": -0.12
   }
  ],
  "paused": false,
- "log": [],
- "last_run": "2026-12-15T13:56:00+05:30"
+ "log": [
+  "NIFTY: processed 1 new day(s)"
+ ],
+ "last_run": "2026-12-16T10:17:55+05:30"
 }
