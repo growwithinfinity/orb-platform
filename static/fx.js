@@ -217,6 +217,14 @@ function showLab(r, which) {
     h += tbl(["Market", "Idea", "Return/yr", "Worst fall", "Sharpe", "Unseen blocks OK", "Luck check", "Buy&hold /yr", "Buy&hold fall", "Verdict"],
       r.rows.map(x => `<tr><td><b>${x.market}</b></td><td>${x.label}</td><td>${x.cagr}%</td><td>${x.max_dd}%</td><td>${x.sharpe}</td><td>${x.blocks_ok}/4</td><td>${x.luck == null ? "-" : (x.luck * 100).toFixed(0) + "% random"}</td><td>${x.bh_cagr}%</td><td>${x.bh_dd}%</td><td>${badge(x.passed)}<br><small style="color:var(--mute)">${x.why}</small></td></tr>`));
     r.rows.filter(x => x.passed).forEach(x => { const c = r.curves[x.market]; h += `<p style="margin:14px 0 4px"><b>${x.market}: ${x.label}</b> (green) vs buy &amp; hold (dashed)</p>${labSpark(c[x.strategy], c.buy_hold)}`; });
+  } else if (r.kind === "stock_families") {
+    h = `<p style="margin:0 0 8px"><b>${r.tested}</b> tests (${r.stocks} stocks x ${r.families.length} ideas). <b>${r.single_passes}</b> single-stock passes, but about <b>${(r.tested * 0.05).toFixed(0)}</b> would pass by luck alone. <b class="${r.passed ? "pos" : "neg"}">${r.passed} ideas pass</b> across stocks. <span style="color:var(--mute)">Last run: ${r.ran_at || ""}</span></p>`;
+    h += tbl(["Idea", "Rule", "Passed on", "Luck would give", "Chance it is luck", "Beats holding on", "Median Sharpe", "Holding Sharpe", "Verdict"],
+      r.families.map(x => `<tr><td><b>${x.strategy}</b></td><td>${x.label}</td><td>${x.passed_on}/${x.stocks} stocks</td><td>${x.expected_by_luck}</td><td>${(x.p_value * 100).toFixed(1)}%</td><td>${x.beats_hold_on}/${x.stocks}</td><td>${x.median_sharpe}</td><td>${x.median_hold_sharpe}</td><td>${badge(x.passed)}</td></tr>`));
+  } else if (r.kind === "options") {
+    h += '<div style="overflow-x:auto">' + tbl(["Strategy", "What it does", "Trades", "Win rate", "Profit / yr (1 lot)", "Worst fall (1 lot)", "Capital / lot", "Sharpe", "t-stat", "Unseen blocks OK", "Avg / trade", "Worst trade", "Nifty hold Sharpe", "Verdict"],
+      r.rows.map(x => `<tr><td><b>${x.strategy}</b></td><td>${x.label}</td><td>${x.trades}</td><td>${x.win_rate}%</td><td class="${x.yearly_pnl_per_lot >= 0 ? "pos" : "neg"}">&#8377;${x.yearly_pnl_per_lot}</td><td class="neg">&#8377;${x.max_dd_per_lot}</td><td>&#8377;${x.capital_per_lot}</td><td>${x.sharpe}</td><td>${x.t_stat}</td><td>${x.blocks_ok}/4</td><td class="${x.avg_pnl_per_lot >= 0 ? "pos" : "neg"}">&#8377;${x.avg_pnl_per_lot}</td><td class="neg">&#8377;${x.worst_pnl_per_lot}</td><td>${x.bh_sharpe}</td><td>${badge(x.passed)}<br><small style="color:var(--mute)">${x.why}</small></td></tr>`)) + '</div>';
+    r.rows.filter(x => x.passed).forEach(x => { h += `<p style="margin:14px 0 4px"><b>${x.strategy}</b> growth of 1 on unseen data</p>${labSpark(r.curves[x.strategy])}`; });
   } else {
     h += tbl(["Look-back", "Return/yr", "Worst fall", "Sharpe", "Equal-weight all stocks /yr", "Their Sharpe", "1st half Sharpe", "2nd half Sharpe", "Verdict"],
       r.rows.map(x => `<tr><td>${x.lookback_months} months</td><td>${x.cagr}%</td><td>${x.max_dd}%</td><td>${x.sharpe}</td><td>${x.ew_cagr}%</td><td>${x.ew_sharpe}</td><td>${x.first_half_sharpe}</td><td>${x.second_half_sharpe}</td><td>${badge(x.passed)}</td></tr>`));
@@ -224,9 +232,18 @@ function showLab(r, which) {
   }
   el.innerHTML = '<style>#labOut td:first-child,#labOut th:first-child,#labOut td:nth-child(2),#labOut th:nth-child(2){text-align:left}</style>' + h + `<p style="margin:12px 0 0;color:var(--amber,#FFB020);font-size:12.5px">${r.warning}</p>`;
 }
+let LABPOLL = null;
+function labProgress(p) {
+  if (p.error) { g("labOut").innerHTML = ""; err(new Error("Options Lab failed: " + p.error)); return; }
+  if (p.running) {
+    g("labOut").innerHTML = `<div class="loading">Options Lab: ${p.stage} ${p.need ? p.done + " / " + p.need : ""}. The first run downloads about 1,500 days of NSE prices (10-30 minutes); later runs only fetch new days. You can leave this page open.</div>`;
+    clearTimeout(LABPOLL); LABPOLL = setTimeout(async () => labProgress(await (await fetch("/api/lab/options_progress")).json()), 5000);
+  } else fetch("/api/lab/last").then(x => x.json()).then(s => s.options && showLab(s.options, "options"));
+}
 window.runLab = async function (which) {
-  g("labOut").innerHTML = `<div class="loading">Researching on real data... ${which === "stocks" ? "about 30-60 seconds" : "about 10 seconds"}</div>`;
-  try { showLab(await post("/api/lab/run", {which}), which); } catch (e) { g("labOut").innerHTML = ""; err(e); }
+  const wait = {stocks: "about 30-60 seconds", stock_families: "about 1-3 minutes", options: "starting"}[which] || "about 10 seconds";
+  g("labOut").innerHTML = `<div class="loading">Researching on real data... ${wait}</div>`;
+  try { const r = await post("/api/lab/run", {which}); r.kind === "progress" ? labProgress(r) : showLab(r, which); } catch (e) { g("labOut").innerHTML = ""; err(e); }
 };
 FX.onLabLoad = async function () { try { const s = await (await fetch("/api/lab/last")).json(); const k = Object.keys(s)[0]; if (k) showLab(s[k], k); } catch (e) {} };
 

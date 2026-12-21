@@ -75,3 +75,16 @@ The token is saved only in data/alerts.json on your PC.
 `.github/workflows/autopilot.yml` runs `cloud_run.py` every weekday at 15:55 IST. It follows only Lab-passed strategies with
 PAPER money, sends Telegram alerts, and saves its history in `cloud_state/`. Secrets (set in GitHub -> Settings -> Secrets ->
 Actions): UPSTOX_TOKEN, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Never place real orders.
+
+## Options Lab (new)
+Button "Test Nifty option strategies" on the Strategy Lab page. Uses REAL end-of-day NIFTY option prices from NSE's
+free public archive (the daily F&O bhavcopy), 2019 onwards, cached in data/nse_fo. The first run downloads about
+1,500 days (a few minutes to half an hour); later runs only fetch new days.
+Tests weekly short straddle, short strangle, iron condor, iron fly and long straddle: enter at the close 1, 2 or 4 trading
+days before expiry, hold to expiry, settle at the NIFTY close. All charges included (STT, exchange fee, GST, stamp,
+brokerage, 1 point slippage per leg). Same walk-forward rules; luck check is a t-stat of at least 2.5.
+Limits: end-of-day only (no intraday stop-losses), naked-short margin is an approximation (12% of NIFTY).
+
+## Every idea on every stock (new)
+Button "Test every idea on every stock": all 9 Lab ideas on ~56 big NSE stocks with delivery costs.
+With ~500 tests about 25 pass by luck, so an idea only counts if it works on clearly more stocks than luck explains.

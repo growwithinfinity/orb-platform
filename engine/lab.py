@@ -103,43 +103,88 @@ def _curve(r: pd.Series, pos: pd.Series, cost: float, step: int = 5) -> list[flo
     return [round(float(x), 4) for x in (eq / eq.iloc[0]).iloc[::step]]
 
 
+def _walk_forward(d: pd.DataFrame, fam: str, grid: list, cost: float) -> dict:
+    """Walk-forward test of one strategy family on one market. Returns the result row (without the market name)."""
+    r = d["close"].pct_change().fillna(0); n = len(d)
+    cuts = [int(n * (0.4 + 0.15 * i)) for i in range(5)]
+    oo = slice(cuts[0], cuts[-1])
+    ones = pd.Series(1.0, index=d.index)
+    bh = perf(r.iloc[oo], ones.iloc[oo], 0.0)
+    full = pd.Series(0.0, index=d.index); ok = 0
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        best = max(grid, key=lambda p: perf(r.iloc[:a], signal(fam, p, d).iloc[:a], cost)[2])
+        blk = signal(fam, best, d).iloc[a:b]; full.iloc[a:b] = blk.values
+        ok += perf(r.iloc[a:b], blk, cost)[2] > 0
+    res = perf(r.iloc[oo], full.iloc[oo], cost)
+    luck = luck_check(r.iloc[oo], full.iloc[oo], cost)
+    passed = ok >= 3 and res[2] > bh[2] + 0.1 and luck <= 0.05
+    why = ("passed" if passed else
+           f"profitable in only {ok} of 4 unseen blocks" if ok < 3 else
+           "does not beat buy & hold on risk-adjusted return" if res[2] <= bh[2] + 0.1 else
+           f"could be luck: random timing does as well {luck * 100:.0f}% of the time")
+    return {"strategy": fam, "label": LABELS[fam], "cagr": round(res[0] * 100, 1),
+            "max_dd": round(res[1] * 100, 1), "sharpe": round(res[2], 2), "blocks_ok": int(ok),
+            "bh_cagr": round(bh[0] * 100, 1), "bh_dd": round(bh[1] * 100, 1), "bh_sharpe": round(bh[2], 2),
+            "luck": luck, "passed": bool(passed), "why": why,
+            "_r": r.iloc[oo], "_pos": full.iloc[oo], "_ones": ones.iloc[oo]}
+
+
 def index_lab(data: dict[str, pd.DataFrame], cost: float = COST_INDEX) -> dict:
     rows, curves, tests = [], {}, 0
     for name, d in data.items():
         d = d.copy(); d.index = d.index.normalize()
-        r = d["close"].pct_change().fillna(0); n = len(d)
-        cuts = [int(n * (0.4 + 0.15 * i)) for i in range(5)]
-        oo = slice(cuts[0], cuts[-1])
-        ones = pd.Series(1.0, index=d.index)
-        bh = perf(r.iloc[oo], ones.iloc[oo], 0.0)
-        curves[name] = {"buy_hold": _curve(r.iloc[oo], ones.iloc[oo], 0.0)}
         for fam, grid in GRIDS.items():
             tests += 1
-            full = pd.Series(0.0, index=d.index); ok = 0; picks = []
-            for a, b in zip(cuts[:-1], cuts[1:]):
-                best = max(grid, key=lambda p: perf(r.iloc[:a], signal(fam, p, d).iloc[:a], cost)[2])
-                picks.append(best)
-                blk = signal(fam, best, d).iloc[a:b]; full.iloc[a:b] = blk.values
-                ok += perf(r.iloc[a:b], blk, cost)[2] > 0
-            res = perf(r.iloc[oo], full.iloc[oo], cost)
-            luck = luck_check(r.iloc[oo], full.iloc[oo], cost)
-            passed = ok >= 3 and res[2] > bh[2] + 0.1 and luck <= 0.05
-            why = ("passed" if passed else
-                   f"profitable in only {ok} of 4 unseen blocks" if ok < 3 else
-                   "does not beat buy & hold on risk-adjusted return" if res[2] <= bh[2] + 0.1 else
-                   f"could be luck: random timing does as well {luck * 100:.0f}% of the time")
-            rows.append({"market": name, "strategy": fam, "label": LABELS[fam], "cagr": round(res[0] * 100, 1),
-                         "max_dd": round(res[1] * 100, 1), "sharpe": round(res[2], 2), "blocks_ok": int(ok),
-                         "bh_cagr": round(bh[0] * 100, 1), "bh_dd": round(bh[1] * 100, 1), "bh_sharpe": round(bh[2], 2),
-                         "luck": luck, "passed": bool(passed), "why": why})
-            if passed:
-                curves[name][fam] = _curve(r.iloc[oo], full.iloc[oo], cost)
+            row = _walk_forward(d, fam, grid, cost)
+            r, pos, ones = row.pop("_r"), row.pop("_pos"), row.pop("_ones")
+            if name not in curves:
+                curves[name] = {"buy_hold": _curve(r, ones, 0.0)}
+            if row["passed"]:
+                curves[name][fam] = _curve(r, pos, cost)
+            rows.append({"market": name, **row})
     npass = sum(x["passed"] for x in rows)
     return {"kind": "index", "version": LAB_VERSION, "tested": tests, "passed": npass, "rows": rows, "curves": curves,
             "period": [str(next(iter(data.values())).index[int(len(next(iter(data.values()))) * 0.4)].date()),
                        str(next(iter(data.values())).index[-1].date())],
             "warning": ("With %d strategies tested, a lone pass can still be luck. 'Luck' is the share of random timings that "
                         "do as well (lower is better, a pass needs 5%% or less). The paper autopilot must confirm it live." % tests)}
+
+
+def stock_families_lab(data: dict[str, pd.DataFrame], cost: float = COST_STOCK, min_days: int = 1000) -> dict:
+    """Every strategy family on every stock, walk-forward, delivery costs.
+
+    With ~500 tests, about 5% pass by pure luck. So a family only counts if it passes on clearly MORE stocks
+    than luck alone would give (binomial test, p <= 0.01). Single-stock passes are listed but not trusted."""
+    from math import comb
+    rows = []
+    for sym, d in data.items():
+        d = d[["open", "high", "low", "close"]].dropna().copy(); d.index = pd.DatetimeIndex(d.index).normalize()
+        if len(d) < min_days:
+            continue
+        for fam, grid in GRIDS.items():
+            row = _walk_forward(d, fam, grid, cost)
+            for k in ("_r", "_pos", "_ones"):
+                row.pop(k)
+            rows.append({"market": sym, **row})
+    fams = []
+    for fam in GRIDS:
+        fr = [x for x in rows if x["strategy"] == fam]
+        n, k = len(fr), sum(x["passed"] for x in fr)
+        if not n:
+            continue
+        p0 = 0.05                                                   # chance of a lucky pass per stock (upper bound)
+        pval = sum(comb(n, i) * p0 ** i * (1 - p0) ** (n - i) for i in range(k, n + 1))
+        beat = sum(x["sharpe"] > x["bh_sharpe"] for x in fr)
+        fams.append({"strategy": fam, "label": LABELS[fam], "stocks": n, "passed_on": k,
+                     "expected_by_luck": round(n * p0, 1), "p_value": round(pval, 4),
+                     "beats_hold_on": beat, "median_sharpe": round(float(np.median([x["sharpe"] for x in fr])), 2),
+                     "median_hold_sharpe": round(float(np.median([x["bh_sharpe"] for x in fr])), 2),
+                     "passed": bool(k >= 2 and pval <= 0.01)})
+    return {"kind": "stock_families", "version": LAB_VERSION, "stocks": len({x["market"] for x in rows}),
+            "tested": len(rows), "single_passes": sum(x["passed"] for x in rows),
+            "families": fams, "passed": sum(f["passed"] for f in fams), "rows": rows,
+            "warning": ("SURVIVORSHIP BIAS: today's big stocks only, so buy & hold and every strategy look better than reality. "
+                        "A family passes only if it works on more stocks than luck explains (p <= 1%).")}
 
 
 def stock_momentum(closes: pd.DataFrame, top_n: int = 10, cost: float = COST_STOCK) -> dict:

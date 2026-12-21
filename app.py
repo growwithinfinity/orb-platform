@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, journal, lab, orderblock, news, orbscan, scanner, storage, store, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, journal, lab, orderblock, news, options_lab, orbscan, scanner, storage, store, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -157,6 +157,14 @@ def lab_run(body: dict = Body(default={})):
     try:
         if which == "index":
             res = lab.index_lab({"NIFTY": _index_daily("^NSEI"), "BANKNIFTY": _index_daily("^NSEBANK")})
+        elif which == "options":
+            def done(res):
+                res["ran_at"] = pd.Timestamp.now(tz="Asia/Kolkata").isoformat(timespec="seconds")
+                saved = storage.load("lab.json", {}); saved["options"] = res; storage.save("lab.json", saved)
+            return {"kind": "progress", **options_lab.run_in_background(lambda: _index_daily("^NSEI"), done)}
+        elif which == "stock_families":
+            raw = scanner.fetch_daily(scanner.UNIVERSE, 3800)
+            res = lab.stock_families_lab(raw)
         else:
             raw = scanner.fetch_daily(scanner.UNIVERSE, 3800)
             res = lab.stock_momentum(pd.DataFrame({k: v["close"] for k, v in raw.items()}), int(body.get("top_n", 10)))
@@ -214,6 +222,11 @@ def auto_run():
 @app.post("/api/auto/reset")
 def auto_reset():
     return autopilot.reset()
+
+
+@app.get("/api/lab/options_progress")
+def lab_options_progress():
+    return {"kind": "progress", **options_lab.PROGRESS}
 
 
 @app.get("/api/lab/last")
