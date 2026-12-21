@@ -10,11 +10,11 @@
     63
    ],
    "start": "2026-12-14",
-   "last": "2026-12-17",
+   "last": "2026-12-21",
    "pos": 1,
    "entry": 26017.2,
-   "equity": 985784.8698555942,
-   "bh_equity": 989539.7489539749,
+   "equity": 982031.5478191802,
+   "bh_equity": 985772.1304205311,
    "curve": [
     [
      "2026-12-15",
@@ -30,6 +30,16 @@
      "2026-12-17",
      985784.87,
      989539.75
+    ],
+    [
+     "2026-12-18",
+     988408.74,
+     992173.61
+    ],
+    [
+     "2026-12-21",
+     982031.55,
+     985772.13
     ]
    ],
    "trades": [
@@ -44,22 +54,23 @@
    "view": {
     "action": "HOLD",
     "why": "Signal still says own it.",
-    "signal_date": "2026-12-17",
-    "close": 25660.25
+    "signal_date": "2026-12-21",
+    "close": 25562.55
    },
-   "last_alert_key": "2026-12-17:HOLD",
-   "days_followed": 3,
-   "drawdown_pct": 1.42,
-   "return_pct": -1.42,
-   "bh_return_pct": -1.05
+   "last_alert_key": "2026-12-21:HOLD",
+   "days_followed": 5,
+   "drawdown_pct": 1.8,
+   "return_pct": -1.8,
+   "bh_return_pct": -1.42
   }
  ],
  "paused": false,
  "log": [
   "NIFTY: processed 1 new day(s)",
   "NIFTY: processed 1 new day(s)",
-  "NIFTY: processed 1 new day(s)"
+  "NIFTY: processed 1 new day(s)",
+  "NIFTY: processed 2 new day(s)"
  ],
- "last_run": "2026-12-18T21:53:12+05:30",
+ "last_run": "2026-12-22T01:22:37+05:30",
  "last_summary": "2026-12-18"
 }
