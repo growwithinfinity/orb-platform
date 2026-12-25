@@ -4,7 +4,7 @@ Nothing here can place a real order.
   * decided on a day's CLOSE, traded at the NEXT day's CLOSE (no look-ahead), same cost for everybody
   * starts today and is never back-filled, so every result is genuinely forward
   * Yahoo sometimes shows prices 10x or 100x too small for a day or two: those are repaired when they are in the past,
-    and the race WAITS when the newest price looks impossible
+    and the race WAITS when the newest price looks impossible or disagrees with official NSE data (engine/price_check.py)
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from engine import daily, storage
+from engine import daily, price_check, storage
 from engine.autopilot import IST, completed
 
 FILE = "race.json"
@@ -126,7 +126,13 @@ def start(get=fetch, now: datetime | None = None) -> dict:
 def run(get=fetch, now: datetime | None = None) -> dict:
     st = load()
     if st["racers"]:
-        advance(st, completed(get(), now))
+        p = completed(get(), now)
+        chk = price_check.check(p)
+        wrong = [b["day"] for b in chk["bad"] if b["day"] > st["last"]]        # days already counted stay counted
+        advance(st, p[p.index < pd.Timestamp(wrong[0])] if wrong else p)
+        if wrong and not st["note"]:
+            st["note"] = f"Waiting: {chk['text']} Nothing was counted from that day on."
+        st["price_check"] = chk
         st["last_run"] = (now or datetime.now(IST)).isoformat(timespec="seconds")
         storage.save(FILE, st)
     return view(st)
