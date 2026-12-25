@@ -19,7 +19,7 @@ window.go = function (p) {
   if (p === "market") setTimeout(() => { sizeFlow(); if (SCAN) drawHeat(SCAN); }, 30);
   if (p === "journal") loadJournal();
   if (p === "lab" && FX.onLabLoad) FX.onLabLoad();
-  if (p === "auto") autoLoad();
+  if (p === "auto") { autoLoad(); raceLoad(); }
   if (p === "ob") obStart(); else obStop();
 };
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => go(b.dataset.go));
@@ -326,6 +326,26 @@ window.autoLoad = async function () { try { showAuto(await (await fetch("/api/au
 window.autoEnroll = async function () { g("autoOut").innerHTML = '<div class="loading">Starting... about 10 seconds</div>'; try { showAuto(await post("/api/auto/enroll", {})); } catch (e) { autoLoad(); err(e); } };
 window.autoRun = async function () { g("autoOut").innerHTML = '<div class="loading">Checking real prices...</div>'; try { showAuto(await post("/api/auto/run", {})); } catch (e) { autoLoad(); err(e); } };
 window.autoReset = async function () { if (confirm("Delete the autopilot paper history?")) showAuto(await post("/api/auto/reset", {})); };
+
+/* ---------- fake-money race ---------- */
+const RACE_COL = {split: "#19E58C", momentum: "#FFB020", hold: "#6FA3FF"};
+function raceChart(st) {
+  const L = st.racers.map(r => ({id: r.id, v: [st.capital].concat(r.curve.map(x => x[1]))})), all = L.flatMap(x => x.v);
+  const mn = Math.min(...all), mx = Math.max(...all), sp = (mx - mn) || 1, W = 1000, H = 200, Y = v => (H - 8 - (v - mn) * (H - 16) / sp).toFixed(1);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:200px;margin-top:10px"><line x1="0" x2="${W}" y1="${Y(st.capital)}" y2="${Y(st.capital)}" stroke="#8a97a9" stroke-opacity=".5" stroke-dasharray="4"/>` +
+    L.map(x => `<path d="${x.v.map((y, i) => (i ? "L" : "M") + (i * W / (x.v.length - 1)).toFixed(1) + " " + Y(y)).join(" ")}" fill="none" stroke="${RACE_COL[x.id]}" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`).join("") + "</svg>";
+}
+function showRace(st) {
+  const el = g("raceOut"); g("raceStart").style.display = st.racers.length ? "none" : "";
+  if (!st.racers.length) { el.innerHTML = '<div class="empty">Not started. Press "Start the race".</div>'; return; }
+  const holds = r => Object.keys(r.weights).length ? Object.entries(r.weights).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ") : (st.days ? "Cash" : "Buys next market day");
+  el.innerHTML = '<style>#raceOut td:first-child,#raceOut th:first-child{text-align:left;white-space:normal}</style>' +
+    `<div class="banner ${st.days < st.min_days ? "warn" : "ok2"}" style="margin-top:0">${st.verdict}</div>` + (st.note ? `<div class="banner err">${st.note}</div>` : "") +
+    tbl(["Idea", "Worth now", "Result", "Worst fall", "Holding now"], st.racers.map(r => `<tr><td><span style="color:${RACE_COL[r.id]}">&#9679;</span> <b>${r.name}</b><br><small style="color:var(--mute)">${r.what}</small></td><td>&#8377;${fmt(Math.round(r.equity))}</td><td class="${cls(r.return_pct)}">${r.return_pct > 0 ? "+" : ""}${r.return_pct}%</td><td>${r.worst_fall_pct}%</td><td>${holds(r)}</td></tr>`)) +
+    (st.days ? raceChart(st) : "") + `<small style="color:var(--mute)">Started after the close on ${st.start}. Prices counted up to ${st.last}. Costs of 0.15% per trade included, taxes not included.</small>`;
+}
+window.raceLoad = async function () { try { showRace(await api("/api/race/state")); } catch (e) { err(e); } };
+window.raceGo = async function (what) { g("raceOut").innerHTML = '<div class="loading">Checking real prices...</div>'; try { showRace(await post("/api/race/" + what, {})); } catch (e) { raceLoad(); err(e); } };
 
 /* ---------- market pages ---------- */
 window.runScan = async function (useWl) {
