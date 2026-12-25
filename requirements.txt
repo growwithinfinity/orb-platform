@@ -4,5 +4,6 @@ pandas
 numpy
 python-multipart
 yfinance
+jugaad-data==0.37.4
 pytest
 httpx

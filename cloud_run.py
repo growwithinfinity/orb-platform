@@ -39,6 +39,9 @@ def main() -> int:
     try:                                                    # a race problem must never stop the autopilot
         race.start(race.fetch); rv = race.run(race.fetch)
         print(race.summary(rv), rv.get("note", ""))
+        print("Price check:", rv["price_check"]["text"], rv["price_check"]["errors"] or "")
+        if rv.get("note"):
+            out.append("Fake-money race: " + rv["note"])
         if today.weekday() == 4 and st.get("last_summary") != str(today.date()):
             out.append(race.summary(rv))
     except Exception as e:
