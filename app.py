@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, journal, lab, orderblock, news, options_lab, orbscan, scanner, storage, store, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, journal, lab, orderblock, news, options_lab, orbscan, race, scanner, storage, store, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -40,6 +40,9 @@ def _auto_thread():
                 done = str(st.get("last_run", ""))[:10] == str(now.date())
                 if st["strategies"] and now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and not done:
                     autopilot.run(_fetch_daily)          # quiet update; alerts come from the cloud runner or "Check now"
+                rc = race.load()
+                if rc["racers"] and now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and str(rc.get("last_run", ""))[:10] != str(now.date()):
+                    race.run(race.fetch)
             except Exception:
                 pass
             _t.sleep(900)
@@ -222,6 +225,27 @@ def auto_run():
 @app.post("/api/auto/reset")
 def auto_reset():
     return autopilot.reset()
+
+
+@app.get("/api/race/state")
+def race_state():
+    return race.view(race.load())
+
+
+@app.post("/api/race/start")
+def race_start():
+    try:
+        return race.start(race.fetch)
+    except Exception as e:
+        raise HTTPException(502, f"Could not start the race: {e}")
+
+
+@app.post("/api/race/run")
+def race_run():
+    try:
+        return race.run(race.fetch)
+    except Exception as e:
+        raise HTTPException(502, f"Race check failed: {e}")
 
 
 @app.get("/api/lab/options_progress")

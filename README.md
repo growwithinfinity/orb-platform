@@ -55,6 +55,10 @@ Checks automatically after 15:45 IST while the dashboard is open; if the PC was 
 the next time you press "Check now". Kill switch pauses it at 15% paper drawdown.
 Keep the same folder (the `data` folder holds its history) - do not extract a new copy over it.
 
+## Fake-money race (new)
+
+Page "Autopilot": three ideas start on the same day with fake money: a Nifty + gold + US split (calmer funds get more, changed monthly), the autopilot rule, and simply holding Nifty. Decided at the close, traded at the next close, 0.15% cost. Never back-filled. It says "too early to judge" for the first 120 market days. Past tests of the split looked good, but gold and US shares both rose a lot in those years, so this race is the real check. It cannot place real orders.
+
 ## Order Block Terminal (new)
 Page "Order Blocks": ~58 NSE stocks as live tiles from real Upstox data (needs the token). Refreshes every 20 s.
 REAL: price, VWAP, volume, pending buy/sell orders, 5-level depth, volume-at-price (built from 5-min candles).

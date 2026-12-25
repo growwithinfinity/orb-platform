@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 os.environ.setdefault("ORB_DATA_DIR", "cloud_state")
 
-from engine import alerts, autopilot, daily, lab, storage   # noqa: E402
+from engine import alerts, autopilot, daily, lab, race, storage   # noqa: E402
 
 
 def main() -> int:
@@ -36,6 +36,13 @@ def main() -> int:
     st = autopilot.run(daily.index_daily)
     out += st.pop("alerts_to_send", [])
     today = datetime.now(autopilot.IST)
+    try:                                                    # a race problem must never stop the autopilot
+        race.start(race.fetch); rv = race.run(race.fetch)
+        print(race.summary(rv), rv.get("note", ""))
+        if today.weekday() == 4 and st.get("last_summary") != str(today.date()):
+            out.append(race.summary(rv))
+    except Exception as e:
+        print("Race skipped today:", e)
     if today.weekday() == 4 and st.get("last_summary") != str(today.date()):         # Friday heartbeat so you know it is alive
         for s in st["strategies"]:
             out.append(f"Weekly paper summary: {s['market']} {s['strategy']} {s.get('return_pct', 0)}% vs just holding "
