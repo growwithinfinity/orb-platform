@@ -21,9 +21,12 @@ CAPITAL = 1_000_000.0
 COST = 0.0015            # 0.15% of everything bought or sold
 MAX_MOVE = 0.25          # a bigger one-day move in a fund is treated as a wrong price
 MIN_DAYS = 120           # about 6 months; before this the race says "too early"
+LOOKBACKS = (63, 126, 189, 252)   # the safer split averages four trend lengths instead of picking a "best" one
+CASH_RATE = 0.055        # a fund counts as rising only if it beat this yearly rate; idle cash itself earns 0 here
 FUNDS = {"NIFTY": "NIFTYBEES.NS", "GOLD": "GOLDBEES.NS", "US": "MON100.NS"}
 RACERS = {
     "split": ("Nifty + gold + US split", "Money in three funds. Calmer funds get more. Changes once a month."),
+    "safer": ("Safer split", "Same three funds, but moves a fund's money to cash while that fund is falling. Changes once a month. Cash earns nothing here. An experiment: smaller falls, usually less profit."),
     "momentum": ("Autopilot rule", "Owns Nifty only while Nifty is higher than 63 trading days ago."),
     "hold": ("Just hold Nifty", "Buys Nifty once and does nothing. The one to beat."),
 }
@@ -55,20 +58,34 @@ def want(name: str, past: pd.DataFrame, w: dict, new_month: bool) -> dict | None
     if w and not new_month:
         return None
     x = 1 / past[list(FUNDS)].pct_change().iloc[-60:].std()
-    return {k: float(v) for k, v in (x / x.sum()).items()}
+    out = {k: float(v) for k, v in (x / x.sum()).items()}
+    if name == "safer":
+        looks = [n for n in LOOKBACKS if len(past) > n]
+        for k in FUNDS:
+            up = [past[k].iloc[-1] / past[k].iloc[-1 - n] > (1 + CASH_RATE / 248) ** n for n in looks]
+            out[k] *= float(sum(up)) / len(up)
+        out["CASH"] = max(0.0, 1 - sum(out.values()))
+    return out
+
+
+def _racer(k: str) -> dict:
+    n, t = RACERS[k]
+    return {"id": k, "name": n, "what": t, "equity": CAPITAL, "peak": CAPITAL, "worst_fall_pct": 0.0, "weights": {}, "curve": [], "trades": []}
 
 
 def load() -> dict:
-    return storage.load(FILE, {"racers": []})
+    st = storage.load(FILE, {"racers": []})
+    if st["racers"] and not any(r["curve"] for r in st["racers"]):      # a new idea may join only before the first day is counted
+        old = {r["id"]: r for r in st["racers"]}
+        st["racers"] = [old.get(k) or _racer(k) for k in RACERS]
+    return st
 
 
 def new_state(p: pd.DataFrame) -> dict:
     if len(p) < 70:
         raise ValueError("Not enough price history to start the race.")
     d = str(p.index[-1].date())
-    return {"capital": CAPITAL, "start": d, "last": d, "note": "", "racers": [
-        {"id": k, "name": n, "what": t, "equity": CAPITAL, "peak": CAPITAL, "worst_fall_pct": 0.0, "weights": {}, "curve": [], "trades": []}
-        for k, (n, t) in RACERS.items()]}
+    return {"capital": CAPITAL, "start": d, "last": d, "note": "", "racers": [_racer(k) for k in RACERS]}
 
 
 def advance(st: dict, p: pd.DataFrame) -> int:
@@ -82,6 +99,7 @@ def advance(st: dict, p: pd.DataFrame) -> int:
         if odd:
             st["note"] = f"Waiting: the {', '.join(odd)} price on {t.date()} looks wrong. Nothing was counted for that day."
             break
+        move["CASH"] = 0.0
         new_month = (t.year, t.month) != (past.index[-1].year, past.index[-1].month)
         for r in st["racers"]:
             w = r["weights"]
