@@ -6,7 +6,13 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
-from engine import race
+from engine import price_check, race
+
+
+@pytest.fixture(autouse=True)
+def no_internet(monkeypatch):
+    def off(a, b): raise OSError("no internet in tests")
+    monkeypatch.setattr(price_check, "official", off)
 
 
 def prices(n=200, seed=1):
