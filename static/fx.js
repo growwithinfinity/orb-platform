@@ -342,7 +342,7 @@ function showRace(st) {
   el.innerHTML = '<style>#raceOut td:first-child,#raceOut th:first-child{text-align:left;white-space:normal}</style>' +
     `<div class="banner ${st.days < st.min_days ? "warn" : "ok2"}" style="margin-top:0">${st.verdict}</div>` + (st.note ? `<div class="banner err">${st.note}</div>` : "") +
     tbl(["Idea", "Worth now", "Result", "Worst fall", "Holding now"], st.racers.map(r => `<tr><td><span style="color:${RACE_COL[r.id]}">&#9679;</span> <b>${r.name}</b><br><small style="color:var(--mute)">${r.what}</small></td><td>&#8377;${fmt(Math.round(r.equity))}</td><td class="${cls(r.return_pct)}">${r.return_pct > 0 ? "+" : ""}${r.return_pct}%</td><td>${r.worst_fall_pct}%</td><td>${holds(r)}</td></tr>`)) +
-    (st.days ? raceChart(st) : "") + `<small style="color:var(--mute)">Started after the close on ${st.start}. Prices counted up to ${st.last}. Costs of 0.15% per trade included, taxes not included.</small>`;
+    (st.days ? raceChart(st) : "") + `<small style="color:var(--mute)">Started after the close on ${st.start}. Prices counted up to ${st.last}. Costs of 0.15% per trade included, taxes not included.${st.price_check ? "<br>" + st.price_check.text : ""}</small>`;
 }
 window.raceLoad = async function () { try { showRace(await api("/api/race/state")); } catch (e) { err(e); } };
 window.raceGo = async function (what) { g("raceOut").innerHTML = '<div class="loading">Checking real prices...</div>'; try { showRace(await post("/api/race/" + what, {})); } catch (e) { raceLoad(); err(e); } };
