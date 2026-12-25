@@ -1,0 +1,42 @@
+{
+ "capital": 1000000.0,
+ "start": "2026-12-24",
+ "last": "2026-12-24",
+ "note": "",
+ "racers": [
+  {
+   "id": "split",
+   "name": "Nifty + gold + US split",
+   "what": "Money in three funds. Calmer funds get more. Changes once a month.",
+   "equity": 1000000.0,
+   "peak": 1000000.0,
+   "worst_fall_pct": 0.0,
+   "weights": {},
+   "curve": [],
+   "trades": []
+  },
+  {
+   "id": "momentum",
+   "name": "Autopilot rule",
+   "what": "Owns Nifty only while Nifty is higher than 63 trading days ago.",
+   "equity": 1000000.0,
+   "peak": 1000000.0,
+   "worst_fall_pct": 0.0,
+   "weights": {},
+   "curve": [],
+   "trades": []
+  },
+  {
+   "id": "hold",
+   "name": "Just hold Nifty",
+   "what": "Buys Nifty once and does nothing. The one to beat.",
+   "equity": 1000000.0,
+   "peak": 1000000.0,
+   "worst_fall_pct": 0.0,
+   "weights": {},
+   "curve": [],
+   "trades": []
+  }
+ ],
+ "last_run": "2026-12-25T23:02:32+05:30"
+}
