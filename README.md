@@ -57,7 +57,7 @@ Keep the same folder (the `data` folder holds its history) - do not extract a ne
 
 ## Fake-money race (new)
 
-Page "Autopilot": three ideas start on the same day with fake money: a Nifty + gold + US split (calmer funds get more, changed monthly), the autopilot rule, and simply holding Nifty. Decided at the close, traded at the next close, 0.15% cost. Never back-filled. It says "too early to judge" for the first 120 market days. Past tests of the split looked good, but gold and US shares both rose a lot in those years, so this race is the real check. It cannot place real orders.
+Page "Autopilot": four ideas start on the same day with fake money: a Nifty + gold + US split (calmer funds get more, changed monthly), a safer split (the same, but money leaves a fund while it is falling; it failed our profit test and is here as an experiment in smaller falls), the autopilot rule, and simply holding Nifty. Decided at the close, traded at the next close, 0.15% cost. Never back-filled. It says "too early to judge" for the first 120 market days. Past tests of the split looked good, but gold and US shares both rose a lot in those years, so this race is the real check. It cannot place real orders.
 
 Prices come from Yahoo and are double-checked with official NSE data (free library jugaad-data). If they disagree by more than 1 percentage point, the race waits. If NSE cannot be reached, it carries on and says so.
 
