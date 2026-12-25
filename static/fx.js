@@ -328,7 +328,7 @@ window.autoRun = async function () { g("autoOut").innerHTML = '<div class="loadi
 window.autoReset = async function () { if (confirm("Delete the autopilot paper history?")) showAuto(await post("/api/auto/reset", {})); };
 
 /* ---------- fake-money race ---------- */
-const RACE_COL = {split: "#19E58C", momentum: "#FFB020", hold: "#6FA3FF"};
+const RACE_COL = {split: "#19E58C", safer: "#C77DFF", momentum: "#FFB020", hold: "#6FA3FF"};
 function raceChart(st) {
   const L = st.racers.map(r => ({id: r.id, v: [st.capital].concat(r.curve.map(x => x[1]))})), all = L.flatMap(x => x.v);
   const mn = Math.min(...all), mx = Math.max(...all), sp = (mx - mn) || 1, W = 1000, H = 200, Y = v => (H - 8 - (v - mn) * (H - 16) / sp).toFixed(1);
@@ -338,7 +338,7 @@ function raceChart(st) {
 function showRace(st) {
   const el = g("raceOut"); g("raceStart").style.display = st.racers.length ? "none" : "";
   if (!st.racers.length) { el.innerHTML = '<div class="empty">Not started. Press "Start the race".</div>'; return; }
-  const holds = r => Object.keys(r.weights).length ? Object.entries(r.weights).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ") : (st.days ? "Cash" : "Buys next market day");
+  const holds = r => Object.keys(r.weights).length ? Object.entries(r.weights).filter(x => x[1] > .001).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ") : (st.days ? "Cash" : "Buys next market day");
   el.innerHTML = '<style>#raceOut td:first-child,#raceOut th:first-child{text-align:left;white-space:normal}</style>' +
     `<div class="banner ${st.days < st.min_days ? "warn" : "ok2"}" style="margin-top:0">${st.verdict}</div>` + (st.note ? `<div class="banner err">${st.note}</div>` : "") +
     tbl(["Idea", "Worth now", "Result", "Worst fall", "Holding now"], st.racers.map(r => `<tr><td><span style="color:${RACE_COL[r.id]}">&#9679;</span> <b>${r.name}</b><br><small style="color:var(--mute)">${r.what}</small></td><td>&#8377;${fmt(Math.round(r.equity))}</td><td class="${cls(r.return_pct)}">${r.return_pct > 0 ? "+" : ""}${r.return_pct}%</td><td>${r.worst_fall_pct}%</td><td>${holds(r)}</td></tr>`)) +
