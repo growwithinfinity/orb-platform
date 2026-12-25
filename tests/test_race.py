@@ -63,6 +63,32 @@ def test_split_gives_calm_funds_more_and_trades_monthly():
     assert len(s["trades"]) <= len(months) + 1
 
 
+def wobble(a, b, n=400): return np.linspace(a, b, n) * (1 + .001 * (-1.) ** np.arange(n))
+
+
+def test_safer_split_moves_a_falling_fund_to_cash():
+    p = prices(400); p["GOLD"] = wobble(200, 100); p["US"] = wobble(100, 300)
+    past = p.iloc[:300]; w = race.want("safer", past, {}, False); s = race.want("split", past, {}, False)
+    assert w["GOLD"] == 0 and w["US"] == pytest.approx(s["US"]) and w["CASH"] >= s["GOLD"] - 1e-9 and sum(w.values()) == pytest.approx(1)
+    assert race.want("safer", past, w, False) is None                                       # changes once a month only
+
+
+def test_safer_split_all_cash_keeps_its_money():
+    p = prices(400)
+    for k in race.FUNDS: p[k] = wobble(300, 100)
+    st = race.new_state(p.iloc[:300]); race.advance(st, p); s = racer(st, "safer")
+    assert s["equity"] == race.CAPITAL and s["weights"]["CASH"] == pytest.approx(1) and racer(st, "split")["equity"] < race.CAPITAL * .7
+
+
+def test_new_idea_joins_only_before_the_first_day(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORB_DATA_DIR", str(tmp_path)); p = prices(); late = datetime(2030, 1, 1, tzinfo=race.IST)
+    st = race.new_state(p.iloc[:100]); st["racers"] = [r for r in st["racers"] if r["id"] != "safer"]
+    race.storage.save(race.FILE, st); v = race.run(lambda: p.iloc[:101], late)
+    assert len(v["racers"]) == 4 and all(len(r["curve"]) == 1 for r in v["racers"]) and v["start"] == st["start"]
+    race.advance(st, p.iloc[:101]); race.storage.save(race.FILE, st)
+    assert len(race.run(lambda: p.iloc[:105], late)["racers"]) == 3
+
+
 def test_momentum_sells_when_index_is_lower_than_63_days_ago():
     p = prices(); p["IDX"] = np.r_[np.linspace(100, 200, 120), np.linspace(199, 90, 80)]
     st = race.new_state(p.iloc[:100]); race.advance(st, p); m = racer(st, "momentum")
@@ -100,7 +126,7 @@ def test_api_start_run_and_no_wipe(tmp_path, monkeypatch):
     assert c.post("/api/race/start").json()["days"] == 0
     box["n"] = 110
     r = c.post("/api/race/run").json()
-    assert r["days"] == 10 and "Too early" in r["verdict"] and len(r["racers"]) == 3
+    assert r["days"] == 10 and "Too early" in r["verdict"] and len(r["racers"]) == 4
     assert r["racers"][0]["equity"] >= r["racers"][-1]["equity"]
     assert c.post("/api/race/start").json()["days"] == 10                                   # a second press must not reset it
 
