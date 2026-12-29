@@ -23,11 +23,26 @@ UNITS = {"1m": ("minutes", 1), "5m": ("minutes", 5), "15m": ("minutes", 15), "30
 CHUNK_DAYS = {"minutes": 28, "days": 3000}   # Upstox limits one request to ~1 month of minute bars
 
 
+def token_file() -> Path:
+    """On a server the token lives on the private disk (ORB_TOKEN_FILE). On your PC it stays in the project folder."""
+    return Path(os.getenv("ORB_TOKEN_FILE") or ROOT / "upstox_token.txt")
+
+
+def save_token(t: str) -> None:
+    f = token_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(t)
+    try:
+        f.chmod(0o600)
+    except OSError:
+        pass
+
+
 def token() -> str | None:
     t = os.getenv("UPSTOX_TOKEN", "").strip()
     if t and t != "proxy-injected":
         return t
-    f = ROOT / "upstox_token.txt"
+    f = token_file()
     return f.read_text().strip() if f.exists() and f.read_text().strip() else (t or None)
 
 

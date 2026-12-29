@@ -5,12 +5,12 @@ import os
 from pathlib import Path
 
 import pandas as pd
-from fastapi import Body, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, guard, journal, lab, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, guard, journal, lab, login, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -22,6 +22,69 @@ from engine.strategy import ORBConfig
 from engine.timemachine import day_replay, trades_monte_carlo
 
 app = FastAPI(title="ORB Trading Platform")
+STATIC = Path(__file__).parent / "static"
+
+
+# ---------------- login (only on a hosted copy, or when ORB_PASSWORD is set) ----------------
+@app.middleware("http")
+async def _door(request: Request, call_next):
+    path = request.url.path
+    if login.needed() and path not in ("/login", "/healthz"):
+        if not login.valid(request.cookies.get(login.COOKIE)):
+            if path.startswith(("/api/", "/static/")):
+                return JSONResponse({"detail": "Please log in again."}, 401)
+            return RedirectResponse("/login", 303)
+    r = await call_next(request)
+    if login.needed():
+        r.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"})
+        if not path.startswith("/static/"):
+            r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+def _login_page(msg: str = "", code: int = 200):
+    html = (STATIC / "login.html").read_text(encoding="utf-8")
+    return HTMLResponse(html.replace("<!--MSG-->", f'<p class="bad" role="alert">{msg}</p>' if msg else ""), code)
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if not login.needed() or login.valid(request.cookies.get(login.COOKIE)):
+        return RedirectResponse("/", 303)
+    if not login.ready():
+        return _login_page(f"No password is set yet. In your hosting settings, set ORB_PASSWORD to {login.MIN_LEN} characters or more.", 503)
+    return _login_page()
+
+
+@app.post("/login")
+def login_send(password: str = Form("", max_length=200)):
+    if not login.needed():
+        return RedirectResponse("/", 303)
+    got = login.attempt(password)
+    if got == "wait":
+        return _login_page("Too many wrong tries. Wait 15 minutes, then try again.", 429)
+    if got == "wrong":
+        return _login_page("Wrong password. Try again.", 401)
+    r = RedirectResponse("/", 303)
+    r.set_cookie(login.COOKIE, login.make_cookie(), max_age=login.DAYS * 86400, httponly=True, samesite="strict", secure=login.hosted())
+    return r
+
+
+@app.post("/logout")
+def logout():
+    r = RedirectResponse("/login", 303)
+    r.delete_cookie(login.COOKIE)
+    return r
+
+
+@app.get("/api/me")
+def me():
+    return {"login": login.needed()}
 
 
 @app.on_event("startup")
@@ -47,7 +110,6 @@ def _auto_thread():
                 pass
             _t.sleep(900)
     threading.Thread(target=loop, daemon=True).start()
-STATIC = Path(__file__).parent / "static"
 STATE: dict = {"df": None, "source": None, "paper": None, "last_bt": None, "replay_queue": []}
 NOTIFIER = Notifier()
 
@@ -121,7 +183,7 @@ def upstox_token(body: dict = Body(default={})):
     t = str(body.get("token", "")).strip()
     if len(t) < 40 or " " in t:
         raise HTTPException(400, "That does not look like a token. Copy the whole token from Upstox.")
-    (Path(__file__).parent / "upstox_token.txt").write_text(t)
+    upstox.save_token(t)
     return upstox.status()
 
 

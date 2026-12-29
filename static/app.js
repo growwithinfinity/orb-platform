@@ -38,6 +38,7 @@ function readAll() {
 }
 async function api(path, opts) {
   const r = await fetch(path, opts);
+  if (r.status === 401) location.href = "/login";
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail) || r.statusText);
   return j;

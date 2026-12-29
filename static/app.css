@@ -237,3 +237,4 @@ svg.mini{width:120px;height:30px;display:block}
 .page.on{grid-template-columns:minmax(0,1fr)}
 #learn table,#sOut>table{display:block;overflow-x:auto}
 @media(max-width:700px){.top{flex-wrap:wrap;gap:8px;padding:12px 16px}td.l,th.l{min-width:150px}}
+[hidden]{display:none!important}

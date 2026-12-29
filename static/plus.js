@@ -112,3 +112,5 @@ PLUS.tools = async () => { if (TOOLS_READY) return; TOOLS_READY = true; oLegs();
     $("learn").innerHTML = `<details class="lrn" open><summary>Your 15 videos</summary>${tblL(["*Video", "*What it teaches", "*Where it is in the software"], l.videos.map(v => `<tr><td>${esc(v[0])}</td><td class="l">${esc(v[1])}</td><td class="l">${esc(v[2])}</td></tr>`))}</details>` +
       l.books.map(g => `<details class="lrn"><summary>${esc(g[0])} (${g[1].length} books)</summary>${tblL(["*Book", "*Main idea"], g[1].map(b => `<tr><td class="l"><b>${esc(b[0])}</b><br><small style="color:var(--mute)">${esc(b[1])}</small></td><td class="l">${esc(b[2])}</td></tr>`))}</details>`).join("");
   } catch (e) { TOOLS_READY = false; err(e); } };
+
+api("/api/me").then(m => $("outForm").hidden = !m.login).catch(() => {});

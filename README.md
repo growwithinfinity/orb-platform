@@ -55,6 +55,13 @@ Checks automatically after 15:45 IST while the dashboard is open; if the PC was 
 the next time you press "Check now". Kill switch pauses it at 15% paper drawdown.
 Keep the same folder (the `data` folder holds its history) - do not extract a new copy over it.
 
+## Put it on the internet with a login (new)
+`render.yaml` holds the settings for render.com: one always-on small server in Singapore and a 1 GB private disk.
+Open https://render.com/deploy?repo=https://github.com/growwithinfinity/orb-platform , choose a password of 12 characters or more for
+`ORB_PASSWORD`, and approve. Without a good password the hosted site shows nothing. Everyone who logs in shares the same data, Guard
+limits and Upstox token. The login lasts 30 days, and changing `ORB_PASSWORD` logs everyone out. On your own PC nothing changes.
+The hosted copy starts empty: it does not copy the journal or limits from your PC.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place
