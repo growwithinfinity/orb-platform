@@ -1,0 +1,390 @@
+"""Trading setups from the videos and books, written as exact rules.
+
+Every rule is written for BUYING only. Selling uses the same code on an upside-down chart (prices times -1), so the
+two sides can never drift apart. A signal uses finished candles only and is filled at the NEXT candle's open.
+Numbers the videos did not give (ATR limits, stops, 2R targets) are our starting values, not proven ones.
+
+A signal is (i, stop, target): i = candle whose close gave the signal; target = a price, ("R", x) or None.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+
+# ---------------- indicators (each value uses this candle and older ones only) ----------------
+def ema(x: np.ndarray, n: int) -> np.ndarray:
+    return pd.Series(x).ewm(span=n, adjust=False).mean().to_numpy()
+
+
+def _wilder(x: np.ndarray, n: int) -> np.ndarray:
+    return pd.Series(x).ewm(alpha=1 / n, adjust=False).mean().to_numpy()
+
+
+def atr(h, l, c, n=14):
+    p = np.roll(c, 1); p[0] = c[0]
+    return _wilder(np.maximum(h - l, np.maximum(abs(h - p), abs(l - p))), n)
+
+
+def rsi(c, n=14):
+    d = np.diff(c, prepend=c[0])
+    up, dn = _wilder(np.maximum(d, 0), n), _wilder(np.maximum(-d, 0), n)
+    tot = up + dn
+    return np.where(tot > 0, 100 * up / np.where(tot > 0, tot, 1), 50.0)
+
+
+def adx(h, l, c, n=14):
+    up, dn = np.diff(h, prepend=h[0]), -np.diff(l, prepend=l[0])
+    pdm, ndm = np.where((up > dn) & (up > 0), up, 0.0), np.where((dn > up) & (dn > 0), dn, 0.0)
+    a = np.maximum(atr(h, l, c, n), 1e-12)
+    p, m = _wilder(pdm, n) / a, _wilder(ndm, n) / a
+    return _wilder(100 * abs(p - m) / np.maximum(p + m, 1e-12), n)
+
+
+def _roll(x, n, how):
+    """Highest / lowest / mean / std of the n candles BEFORE each candle."""
+    return getattr(pd.Series(x).rolling(n), how)().shift(1).to_numpy()
+
+
+@dataclass
+class Bars:
+    o: np.ndarray
+    h: np.ndarray
+    l: np.ndarray
+    c: np.ndarray
+    ts: pd.DatetimeIndex
+    intraday: bool
+    day: np.ndarray = field(init=False)
+    mins: np.ndarray = field(init=False)
+    sign: int = 1
+
+    def __post_init__(self):
+        self.day = pd.factorize(self.ts.normalize())[0]
+        self.mins = (self.ts.hour * 60 + self.ts.minute).to_numpy()
+        self.atr, self.adx, self.rsi = atr(self.h, self.l, self.c), adx(self.h, self.l, self.c), rsi(self.c)
+
+    @classmethod
+    def of(cls, df: pd.DataFrame, intraday: bool = True) -> "Bars":
+        return cls(*(df[k].to_numpy(float) for k in ("open", "high", "low", "close")), df.index, intraday)
+
+    def flip(self) -> "Bars":
+        return Bars(-self.o, -self.l, -self.h, -self.c, self.ts, self.intraday, sign=-self.sign)
+
+    def __len__(self):
+        return len(self.c)
+
+    def green(self, i, body=0.6):
+        rng = self.h[i] - self.l[i]
+        return self.c[i] > self.o[i] and rng > 0 and (self.c[i] - self.o[i]) >= body * rng
+
+    def days(self):
+        """(first index, last index + 1) of every day."""
+        cut = np.flatnonzero(np.diff(self.day)) + 1
+        return list(zip(np.r_[0, cut], np.r_[cut, len(self)]))
+
+    def swing_highs(self, k=3):
+        """Tops higher than k candles on both sides. A top at p is only KNOWN at p + k."""
+        h, n = self.h, len(self)
+        ok = np.ones(n, bool); ok[:k] = ok[n - k:] = False
+        for j in range(1, k + 1):
+            ok &= (h > np.roll(h, j)) & (h > np.roll(h, -j))
+        return np.flatnonzero(ok)
+
+
+# ---------------- intraday setups ----------------
+def first_hour_box(b: Bars, adx_max=20.0, body=0.6, r=2.0, room=True):
+    """Video 8. Buy at the floor (lower wick) of the first hour, after a strong candle and a confirming candle."""
+    out = []
+    for a, z in b.days():
+        f = a + int(np.searchsorted(b.mins[a:z], 615))              # first candle that opens at 10:15 or later
+        if b.mins[a] != 555 or f == a or f >= z:
+            continue
+        hi, lo = b.h[a:f].max(), b.l[a:f].min()
+        top, bot = max(b.o[a], b.c[f - 1]), min(b.o[a], b.c[f - 1])
+        if hi <= lo:
+            continue
+        floor = lo if bot - lo > 0.5 * (hi - lo) else bot           # a very long wick becomes one line at its tip
+        roof = hi if hi - top > 0.5 * (hi - lo) else top
+        for i in range(f, z - 1):
+            if b.c[i] < lo:                                         # closed outside: the box is dead for today
+                break
+            if b.l[i] <= floor and b.green(i, body) and b.c[i + 1] > b.h[i] and b.adx[i + 1] < adx_max:
+                stop = lo - 0.2 * b.atr[i + 1]
+                if not room or roof - b.c[i + 1] >= r * (b.c[i + 1] - stop):    # enough room before the roof
+                    out.append((i + 1, stop, ("R", r)))
+    return out
+
+
+def order_block(b: Bars, rise=3.0, body=0.6, keep=225):
+    """Video 6. Last red candle before a big rise; wait for the return and a strong green candle. Used once."""
+    out, zones, last = [], [], -1
+    for i in range(20, len(b)):
+        live = []
+        for z in zones:                                             # z = [low, top of body, old high, born]
+            if b.c[i] < z[0] or i - z[3] > keep:
+                continue
+            if b.l[i] <= z[1]:
+                if b.green(i, body):
+                    stop = z[0] - 0.1 * b.atr[i]
+                    if z[2] - b.c[i] >= 2 * (b.c[i] - stop):
+                        out.append((i, stop, z[2]))
+                    continue                                        # used once
+            else:
+                z[2] = max(z[2], b.h[i])
+            live.append(z)
+        zones = live
+        w = i - 4 + int(b.l[i - 4:i + 1].argmin())
+        if b.c[i] - b.l[w] >= rise * b.atr[i - 5]:
+            k = next((j for j in range(w, max(w - 6, 0), -1) if b.c[j] < b.o[j]), None)
+            if k is not None and k != last and b.c[i] > b.o[k]:
+                zones.append([b.l[k], b.o[k], b.h[k:i + 1].max(), i]); last = k
+    return out
+
+
+def fib_pullback(b: Bars, near=0.70, far=0.79, min_atr=3.0, stop_at="zone", target="high", wait=30, bos=True, body=0.5):
+    """Videos 4, 13 and the Fibonacci video: ONE tool. near/far = how much of the rise is given back (0.70 = 70%)."""
+    out, tops = [], b.swing_highs()
+    for x, p in enumerate(tops):
+        q = max(0, p - 75); q += int(b.l[q:p + 1].argmin())
+        H, L = b.h[p], b.l[q]
+        size = H - L
+        if q == p or H < b.h[q:p + 1].max() or size < min_atr * b.atr[p]:
+            continue
+        if bos and not any(b.h[t] < H for t in tops[max(0, x - 6):x] if t + 3 < p):
+            continue                                                # needs an older top that this move broke
+        hi, lo = H - near * size, H - far * size
+        for i in range(p + 3, min(p + 3 + wait, len(b))):
+            if b.h[i] > H or b.c[i] < L:
+                break
+            if b.l[i] <= hi and b.green(i, body) and b.c[i] >= lo:
+                stop = (lo if stop_at == "zone" else L) - 0.1 * b.atr[i]
+                out.append((i, stop, H if target == "high" else ("R", 2.0)))
+                break
+    return out
+
+
+def fair_value_gap(b: Bars, min_gap=0.5, wait=40):
+    """Video 5, type 1. Candle 3 closes inside candle 2's upper wick; buy when price returns to the middle of the gap."""
+    out = []
+    for i in range(20, len(b) - 1):
+        bot, top = b.h[i - 2], b.l[i]
+        if top - bot < min_gap * b.atr[i - 2] or not b.c[i - 1] <= b.c[i] <= b.h[i - 1]:
+            continue
+        for j in range(i + 1, min(i + 1 + wait, len(b))):
+            if b.c[j] < bot:
+                break
+            if b.l[j] <= (bot + top) / 2 and b.c[j] > b.o[j]:
+                out.append((j, bot - 0.2 * b.atr[j], ("R", 2.0)))
+                break
+    return out
+
+
+def breakout_retest(b: Bars, big=2.0, wait=20):
+    """Video 7. Never buy the big breakout candle; buy when price comes back to the gap and holds the old level."""
+    out, tops, x = [], b.swing_highs(), 0
+    for i in range(20, len(b) - 1):
+        while x < len(tops) and tops[x] + 3 < i:
+            x += 1
+        if not x:
+            continue
+        level = b.h[tops[x - 1]]
+        if not (b.c[i - 1] <= level < b.c[i]) or b.h[i] - b.l[i] < big * b.atr[i - 1] or b.l[i + 1] <= b.h[i - 1]:
+            continue
+        for j in range(i + 2, min(i + 2 + wait, len(b))):
+            if b.c[j] < level:
+                break
+            if b.l[j] <= b.l[i + 1] and b.c[j] > b.o[j]:
+                out.append((j, min(level, b.h[i - 1]) - 0.2 * b.atr[j], ("R", 2.0)))
+                break
+    return out
+
+
+def sweep(b: Bars, past=0.1, back=3, give=0.3):
+    """Video 10. Price dips under a key low, closes back above it, turns up, pulls back a little: buy."""
+    out, prev = [], None
+    for a, z in b.days():
+        f = a + int(np.searchsorted(b.mins[a:z], 615))
+        levels = [(a, prev)] if prev is not None else []
+        if f < z:
+            levels.append((f, b.l[a:f].min() if f > a else np.nan))
+        for start, level in levels:
+            i = start
+            while i < z:
+                if not b.l[i] < level - past * b.atr[i]:
+                    i += 1; continue
+                r = next((j for j in range(i, min(i + back + 1, z)) if b.c[j] > level), None)
+                if r is None:
+                    break                                           # stayed outside: a real break, leave it alone
+                tip, ref = b.l[i:r + 1].min(), b.h[max(a, i - 3):r + 1].max()
+                q = next((j for j in range(r + 1, min(r + 11, z)) if b.c[j] > ref), None)
+                if q is not None:
+                    peak = b.h[q]
+                    for j in range(q + 1, min(q + 11, z)):
+                        if b.c[j] < level:
+                            break
+                        if b.l[j] <= peak - give * (peak - tip) and b.c[j] > b.o[j]:
+                            out.append((j, tip - 0.1 * b.atr[j], ("R", 2.0)))
+                            break
+                        peak = max(peak, b.h[j])
+                break                                               # one try per level per day
+        prev = b.l[a:z].min()
+    return out
+
+
+def opening_range(b: Bars, minutes=15):
+    """Book: opening range breakout (Crabel). Stop on the other side, out at the end of the day. No volume check."""
+    out = []
+    for a, z in b.days():
+        f = a + int(np.searchsorted(b.mins[a:z], 555 + minutes))
+        if b.mins[a] != 555 or f == a:
+            continue
+        hi, lo = b.h[a:f].max(), b.l[a:f].min()
+        i = next((j for j in range(f, z) if b.c[j] > hi), None)
+        if i is not None:
+            out.append((i, lo, None))
+    return out
+
+
+def ema_two_line(b: Bars, fast=8, slow=27, adx_min=25.0):
+    """Video 1. 15-minute cross in the direction of the 1-hour lines (Nifty has too few full 4-hour candles)."""
+    f, s = ema(b.c, fast), ema(b.c, slow)
+    hour = b.day * 100 + (b.mins - 555) // 60
+    end = np.flatnonzero(np.r_[np.diff(hour) != 0, True])           # last candle of each hour
+    hf, hs = ema(b.c[end], fast), ema(b.c[end], slow)
+    k = np.searchsorted(end, np.arange(len(b)), side="right") - 1   # newest FINISHED hour at each candle
+    up = np.where(k >= 0, hf[np.maximum(k, 0)] > hs[np.maximum(k, 0)], False)
+    return [(i, b.l[i - 9:i + 1].min(), ("R", 2.0)) for i in range(slow * 4, len(b))
+            if f[i] > s[i] and f[i - 1] <= s[i - 1] and up[i] and b.adx[i] > adx_min]
+
+
+def _candle(b: Bars, kind: str, wick=2.0, body=0.6):
+    out = []
+    for i in range(20, len(b) - 1):
+        o, h, l, c = b.o[i], b.h[i], b.l[i], b.c[i]
+        bd, s = abs(c - o), i
+        if kind == "hammer":
+            hit = bd > 0 and min(o, c) - l >= wick * bd and h - max(o, c) < bd
+        elif kind == "soldiers":
+            s = i - 2
+            hit = all(b.green(j, body) for j in (s, s + 1, i)) and b.c[s] < b.c[s + 1] < c
+        else:
+            hit = b.green(i, 0.95 if body == 0.6 else body) and h - l > 1.5 * b.atr[i - 1]
+        if hit and b.c[s - 1] < b.c[s - 6] and b.c[i + 1] > h:      # after a 5-candle fall; next candle agrees
+            out.append((i + 1, b.l[s:i + 1].min() - 0.1 * b.atr[i], ("R", 2.0)))
+    return out
+
+
+def hammer(b, wick=2.0): return _candle(b, "hammer", wick)
+def soldiers(b, body=0.6): return _candle(b, "soldiers", body=body)
+def marubozu(b, body=0.95): return _candle(b, "marubozu", body=body)
+
+
+# ---------------- daily setups from the books ----------------
+def d_ema(b, fast=9, slow=21):
+    f, s, m = ema(b.c, fast), ema(b.c, slow), ema(b.c, 50)
+    return [(i, b.c[i] - 2 * b.atr[i], None) for i in range(60, len(b))
+            if f[i] > s[i] and f[i - 1] <= s[i - 1] and b.c[i] > m[i] and b.adx[i] > 25]
+
+
+def d_breakout(b, n=20):
+    hi = _roll(b.h, n, "max")
+    return [(i, b.c[i] - 2 * b.atr[i], None) for i in range(60, len(b)) if b.c[i] > hi[i] and b.c[i - 1] <= hi[i - 1]]
+
+
+def d_pullback(b, n=21):
+    e, m = ema(b.c, n), ema(b.c, 50)
+    return [(i, b.l[i - 2:i + 1].min(), None) for i in range(60, len(b))
+            if e[i] > e[i - 5] and e[i] > m[i] and b.l[i - 1] <= e[i - 1] + 0.25 * b.atr[i] and b.c[i] > b.h[i - 1] and b.c[i] > e[i]]
+
+
+def d_box(b, n=15, tight=4.0):
+    hi, lo = _roll(b.h, n, "max"), _roll(b.l, n, "min")
+    return [(i, (hi[i] + lo[i]) / 2, None) for i in range(60, len(b)) if hi[i] - lo[i] < tight * b.atr[i - 1] and b.c[i] > hi[i]]
+
+
+def d_support(b, n=20, low=35.0):
+    lo, hi = _roll(b.l, n, "min"), _roll(b.h, n, "max")
+    return [(i, lo[i] - 0.5 * b.atr[i], hi[i]) for i in range(60, len(b))
+            if abs(b.l[i] - lo[i]) < 0.5 * b.atr[i] and b.c[i] > max(b.o[i], lo[i]) and b.rsi[i] < low and b.adx[i] < 20]
+
+
+def d_band(b, n=20, k=2.0):
+    s = pd.Series(b.c).rolling(n); mid, sd = s.mean().to_numpy(), s.std().to_numpy()
+    return [(i, b.c[i] - 1.5 * b.atr[i], mid[i]) for i in range(60, len(b))
+            if b.c[i - 1] < mid[i - 1] - k * sd[i - 1] and mid[i] - k * sd[i] < b.c[i] < mid[i] and b.adx[i] < 20]
+
+
+def d_false_break(b, n=20):
+    lo, hi = _roll(b.l, n, "min"), _roll(b.h, n, "max")
+    return [(i, b.l[i] - 0.1 * b.atr[i], (lo[i] + hi[i]) / 2) for i in range(60, len(b)) if b.l[i] < lo[i] < b.c[i]]
+
+
+def d_dip(b, low=10.0):
+    r, m = rsi(b.c, 2), pd.Series(b.c).rolling(200).mean().to_numpy()
+    return [(i, b.c[i] - 2 * b.atr[i], None) for i in range(200, len(b)) if b.c[i] > m[i] and r[i] < low]
+
+
+def d_squeeze(b, n=20):
+    s = pd.Series(b.c).rolling(n); mid, sd = s.mean().to_numpy(), s.std().to_numpy()
+    low = pd.Series(sd).rolling(120).min().to_numpy()
+    return [(i, mid[i], None) for i in range(145, len(b)) if (sd[i - 5:i] <= low[i - 5:i]).any() and b.c[i] > mid[i] + 2 * sd[i]]
+
+
+def d_divergence(b, n=20):
+    lo, out, last = _roll(b.l, n, "min"), [], None
+    for i in range(60, len(b)):
+        if b.l[i] < lo[i]:
+            if last is not None and 5 <= i - last <= 40 and b.l[i] < b.l[last] and b.rsi[i] > b.rsi[last] + 2 and b.c[i] > b.o[i]:
+                out.append((i, b.l[i] - 0.1 * b.atr[i], ("R", 2.0)))
+            if last is None or i - last >= 5:
+                last = i
+    return out
+
+
+# ---------------- early exits: True = leave at the next open ----------------
+def x_ema(b, fast=9, slow=21): return ema(b.c, fast) < ema(b.c, slow)
+def x_video1(b): return x_ema(b, 8, 27)
+def x_low10(b): return b.c < np.nan_to_num(_roll(b.l, 10, "min"), nan=-1e18)
+def x_ema21(b): return b.c < ema(b.c, 21)
+def x_sma5(b): return b.c > np.nan_to_num(pd.Series(b.c).rolling(5).mean().to_numpy(), nan=1e18)
+def x_mid(b): return b.c < np.nan_to_num(pd.Series(b.c).rolling(20).mean().to_numpy(), nan=-1e18)
+
+
+# key: (name, where it came from, candle size, function, early exit, two small changes for the "is it fragile?" test)
+SETUPS = {
+    "box": ("First-hour box, as in the video", "Video 8", "5m",
+            lambda b, body=0.6, r=2.0: first_hour_box(b, 101, body, r, False), None, ({"body": 0.5}, {"body": 0.7})),
+    "box2": ("First-hour box, only sideways days with room", "Video 8 + our rules", "5m", first_hour_box, None, ({"body": 0.5}, {"adx_max": 25})),
+    "ob": ("Order block", "Video 6", "5m", order_block, None, ({"rise": 2.5}, {"rise": 3.5})),
+    "sweep": ("Sweep entry (false breakout)", "Video 10", "5m", sweep, None, ({"past": 0.2}, {"give": 0.4})),
+    "fib70": ("Fibonacci zone 0.70 to 0.79", "Video 4", "5m", fib_pullback, None, ({"near": 0.65, "far": 0.75}, {"near": 0.72, "far": 0.82})),
+    "fib786": ("Fibonacci 0.786", "Fibonacci video", "5m",
+               lambda b, m=0.786: fib_pullback(b, m - .02, m + .02, 6, "swing", "2R", 75, False), None, ({"m": 0.75}, {"m": 0.82})),
+    "fib146": ("The 0.146 formula (0.854 pullback)", "Video 13", "5m",
+               lambda b, m=0.854: fib_pullback(b, m, m + .06, 6, "swing", "2R", 75, False), None, ({"m": 0.83}, {"m": 0.88})),
+    "fvg": ("Fair value gap, type 1", "Video 5", "5m", fair_value_gap, None, ({"min_gap": 0.4}, {"min_gap": 0.7})),
+    "retest": ("Breakout, then wait for the pullback", "Video 7", "5m", breakout_retest, None, ({"big": 1.8}, {"big": 2.2})),
+    "orb": ("Opening range, first 15 minutes", "Books", "5m", opening_range, None, ({"minutes": 30}, {"minutes": 20})),
+    "ema827": ("8 EMA and 27 EMA cross", "Video 1", "15m", ema_two_line, x_video1, ({"fast": 9, "slow": 21}, {"slow": 30})),
+    "hammer": ("Hammer / shooting star", "Video 3", "15m", hammer, None, ({"wick": 1.8}, {"wick": 2.5})),
+    "soldiers": ("3 white soldiers / 3 black crows", "Video 3", "15m", soldiers, None, ({"body": 0.5}, {"body": 0.7})),
+    "marubozu": ("Marubozu (full body candle)", "Video 3", "15m", marubozu, None, ({"body": 0.9}, {"body": 0.97})),
+    "d_ema": ("9 and 21 EMA cross", "Books", "1d", d_ema, x_ema, ({"slow": 19}, {"slow": 23})),
+    "d_break": ("20-day breakout", "Books", "1d", d_breakout, x_low10, ({"n": 15}, {"n": 25})),
+    "d_pull": ("Pullback in a trend", "Books", "1d", d_pullback, x_ema21, ({"n": 18}, {"n": 25})),
+    "d_box": ("Box breakout", "Books", "1d", d_box, None, ({"n": 12}, {"n": 20})),
+    "d_sup": ("Support bounce", "Books", "1d", d_support, None, ({"n": 15}, {"n": 25})),
+    "d_band": ("Bollinger band return", "Books", "1d", d_band, None, ({"n": 18}, {"n": 25})),
+    "d_false": ("False breakout", "Books", "1d", d_false_break, None, ({"n": 15}, {"n": 25})),
+    "d_dip": ("Dip in an uptrend", "Books", "1d", d_dip, x_sma5, ({"low": 8}, {"low": 15})),
+    "d_sqz": ("Squeeze breakout", "Books", "1d", d_squeeze, x_mid, ({"n": 18}, {"n": 25})),
+    "d_div": ("RSI divergence", "Books", "1d", d_divergence, None, ({"n": 15}, {"n": 25})),
+}
+NOT_TESTED = [
+    ("Volume breakout", "Nifty index candles have no volume."),
+    ("Aggressive buyers, hidden buyer, fair value zone", "They need trade-by-trade (footprint) data, which is not free."),
+    ("Earnings trend, leading sector, mega trend", "They need company facts. Use the Big reasons list on the Tools page."),
+    ("25-day average dip (Kotegawa)", "It is for single stocks after a crash, not for Nifty."),
+]

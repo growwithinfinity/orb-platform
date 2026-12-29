@@ -1,0 +1,189 @@
+"""Small helpers for the Tools & Learn page: chart reading, Fibonacci levels, trade size, option plan, morning mood, big reasons."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pandas as pd
+
+from . import setups as S
+from . import storage
+
+
+def _pos(name, v):
+    v = float(v)
+    if not math.isfinite(v) or v <= 0:
+        raise ValueError(f"{name} must be more than zero")
+    return v
+
+
+def read_chart(df: pd.DataFrame) -> dict:
+    """Plain-language reading of the loaded candles. Information only, not a signal."""
+    if len(df) < 60:
+        raise ValueError("Load at least 60 candles first.")
+    b = S.Bars.of(df); c, a = b.c[-1], b.atr[-1]
+    e9, e21, r, adx = S.ema(b.c, 9)[-1], S.ema(b.c, 21)[-1], b.rsi[-1], b.adx[-1]
+    n = len(b); hs, ls = b.swing_highs(), b.flip().swing_highs()
+    hs, ls = hs[hs > n - 400], ls[ls > n - 400]
+    def levels(vals):                                               # group turns that are within half a candle
+        out = []
+        for v in sorted(vals):
+            if out and v - out[-1][-1] <= 0.5 * a:
+                out[-1].append(v)
+            else:
+                out.append([v])
+        return [(sum(g) / len(g), len(g)) for g in out if len(g) >= 2]
+    lv = levels(list(b.h[hs]) + list(b.l[ls]))
+    sup, res = max((x for x in lv if x[0] < c), default=None), min((x for x in lv if x[0] > c), default=None)
+    def line(ix, vals):
+        ix = ix[-3:]
+        if len(ix) < 3:
+            return None
+        k, m = np.polyfit(ix, vals[ix], 1)
+        return k, k * (n - 1) + m
+    up, dn = line(ls, b.l), line(hs, b.h)
+    if up and up[0] > 0 and dn and dn[0] > 0:
+        tl = f"rising. The line under the lows is near {up[1]:,.0f}" + (", and price is below it" if c < up[1] else "")
+    elif up and up[0] < 0 and dn and dn[0] < 0:
+        tl = f"falling. The line over the highs is near {dn[1]:,.0f}" + (", and price is above it" if c > dn[1] else "")
+    else:
+        tl = "no clear trend line"
+    days = b.days(); y = days[-2] if len(days) > 1 else None
+    near = lambda x: None if x is None else {"price": round(x[0], 2), "turns": x[1]}
+    return {"time": df.index[-1].isoformat(), "price": round(c, 2),
+            "rsi": round(float(r), 1), "rsi_say": "overbought: up a lot, very fast" if r > 70 else "oversold: down a lot, very fast" if r < 30 else "normal",
+            "ema_say": "up" if e9 > e21 else "down", "ema9": round(e9, 2), "ema21": round(e21, 2),
+            "adx": round(float(adx), 1), "day_type": "TRENDING" if adx > 25 else "SIDEWAYS" if adx < 20 else "UNCLEAR",
+            "use": "pullback setups" if adx > 25 else "roof and floor setups" if adx < 20 else "wait",
+            "support": near(sup), "resistance": near(res), "trend_line": tl, "candle_size": round(a, 2),
+            "yesterday": None if y is None else [round(b.h[y[0]:y[1]].max(), 2), round(b.l[y[0]:y[1]].min(), 2)]}
+
+
+def fibonacci(low, high, after="rise") -> dict:
+    low, high = _pos("Low", low), _pos("High", high)
+    if high <= low:
+        raise ValueError("High must be above low.")
+    size, up = high - low, after != "fall"
+    lv = (0.236, 0.382, 0.5, 0.618, 0.70, 0.786, 0.79, 0.854)
+    return {"size": round(size, 2), "side": "buy zone" if up else "sell zone",
+            "levels": [[x, round(high - x * size if up else low + x * size, 2)] for x in lv]}
+
+
+def trade_size(risk_rs, entry, stop, lot, max_lots=5) -> dict:
+    risk_rs, entry, stop, lot = _pos("Risk", risk_rs), _pos("Entry", entry), _pos("Stop", stop), int(_pos("Lot size", lot))
+    gap = abs(entry - stop)
+    if not gap:
+        raise ValueError("Entry and stop cannot be the same.")
+    lots = min(math.floor(risk_rs / (gap * lot) + 1e-9), int(_pos("Max lots", max_lots)))
+    sign = 1 if entry > stop else -1
+    return {"lots": lots, "qty": lots * lot, "one_lot_risk": round(gap * lot, 2), "loss_at_stop": round(lots * lot * gap, 2),
+            "targets": {f"{k}R": round(entry + sign * k * gap, 2) for k in (1, 2, 3)},
+            "say": f"Trade {lots} lot(s)." if lots else f"Skip this trade. One lot risks Rs {gap * lot:,.0f}, which is too big for you."}
+
+
+VIEWS = {
+    "strong_up": ("Buy a call", ["call bought"], "price moves slowly"),
+    "slow_up": ("Bull call spread", ["call bought (lower price)", "call sold (higher price)"], "price falls or stays flat"),
+    "strong_down": ("Buy a put", ["put bought"], "price moves slowly"),
+    "slow_down": ("Bear put spread", ["put bought (higher price)", "put sold (lower price)"], "price rises or stays flat"),
+    "sideways": ("Iron condor", ["put bought (lowest)", "put sold", "call sold", "call bought (highest)"], "price makes a big move"),
+    "big_move": ("Long straddle", ["call bought", "put bought"], "price stays quiet, or volatility drops"),
+}
+_SHAPE = {"strong_up": "C+", "strong_down": "P+", "slow_up": "C+C-", "slow_down": "P+P-", "sideways": "P+P-C-C+", "big_move": "C+P+"}
+
+
+def option_plan(view: str, legs: list, qty) -> dict:
+    """legs = [[strike, premium], ...] in the order VIEWS gives. Result at expiry, before charges."""
+    if view not in VIEWS:
+        raise ValueError("Choose a market view.")
+    name, need, bad = VIEWS[view]; qty = _pos("Quantity", qty)
+    legs = [(_pos("Strike", k), _pos("Premium", p)) for k, p in legs]
+    if len(legs) != len(need):
+        raise ValueError(f"{name} needs {len(need)} option(s).")
+    ks = [k for k, _ in legs]
+    if (view in ("slow_up", "sideways") and ks != sorted(set(ks))) or (view == "slow_down" and ks[0] <= ks[1]):
+        raise ValueError("Strike prices are in the wrong order. Check the labels.")
+    kind = [(_SHAPE[view][i], 1 if _SHAPE[view][i + 1] == "+" else -1) for i in range(0, len(_SHAPE[view]), 2)]
+    cost = sum(s * p for (_, s), (_, p) in zip(kind, legs))
+    width = max((abs(a - b) for a, b in zip(ks[::2], ks[1::2])), default=0)
+    if (view.startswith("slow") and not 0 < cost < width) or (view == "sideways" and not 0 < -cost < width):
+        raise ValueError("These premiums do not fit this trade. Please check them.")
+    pay = lambda x: sum(s * max(0.0, x - k if t == "C" else k - x) for (t, s), (k, _) in zip(kind, legs)) - cost
+    pts = sorted({0.0, *ks, max(ks) * 3})
+    vals = [pay(x) for x in pts]
+    zero = []
+    for a, z, va, vz in zip(pts, pts[1:], vals, vals[1:]):
+        if va * vz < 0:
+            zero.append(round(a + (z - a) * -va / (vz - va), 2))
+    open_up = sum(s for t, s in kind if t == "C") > 0
+    return {"name": name, "biggest_loss": round(-min(vals) * qty, 2), "biggest_profit": None if open_up else round(max(vals) * qty, 2),
+            "break_even": zero, "bad_when": bad, "pay_or_get": round(cost * qty, 2)}
+
+
+def mood(us: list, gift_pct, up, down, vix) -> dict:
+    """Morning check, video 2. +1 / 0 / -1 for each sign. It never starts a trade."""
+    num = lambda v: None if v in (None, "") else float(v)
+    us, gift, up, down, vix, rows = [num(x) for x in us], num(gift_pct), num(up), num(down), num(vix), []
+    if len(us) == 2 and None not in us:
+        rows.append(["US market", 1 if min(us) > 0 else -1 if max(us) < 0 else 0])
+    if gift is not None:
+        rows.append(["GIFT Nifty", 1 if gift > .3 else -1 if gift < -.3 else 0])
+    if up is not None and down is not None and up + down > 0:
+        rows.append(["Rising against falling stocks", 1 if up >= 1.5 * down else -1 if down >= 1.5 * up else 0])
+    if not rows:
+        raise ValueError("Fill at least one sign first.")
+    t = sum(x[1] for x in rows)
+    return {"rows": rows, "total": t, "say": "Mood is up: look at buy setups first." if t >= 2 else "Mood is down: look at sell setups first." if t <= -2
+            else "Mood is mixed: trade less, or wait.", "vix_say": None if vix is None else
+            f"India VIX is {vix:.1f}. " + ("Moves may be big, so trade smaller." if vix > 15 else "Moves are calmer. VIX never shows the direction.")}
+
+
+def us_and_vix() -> dict:
+    import yfinance as yf
+    out = {}
+    for k, s in (("nasdaq", "^IXIC"), ("dow", "^DJI"), ("vix", "^INDIAVIX")):
+        try:
+            c = yf.download(s, period="10d", interval="1d", auto_adjust=False, progress=False)["Close"].squeeze().dropna()
+            out[k] = {"last": round(float(c.iloc[-1]), 2), "pct": round(float(c.iloc[-1] / c.iloc[-2] - 1) * 100, 2), "day": str(c.index[-1])[:10]}
+        except Exception:
+            out[k] = None
+    if not any(out.values()):
+        raise RuntimeError("No price data came back (internet or Yahoo problem).")
+    return out
+
+
+# ---------------- big reasons (your own idea, as checklists) ----------------
+REASONS = {
+    "budget": ("Government budget", ["The amount is clearly higher than last year", "The money is really being spent", "The price has not already jumped a lot"]),
+    "pli": ("PLI scheme", ["The company is approved", "It is meeting its targets", "It is really getting the payment"]),
+    "mega": ("Mega trend or proxy", ["It already earns real sales from the trend", "Those sales are growing", "The price is above its 200-day average"]),
+    "earnings": ("Surprise earnings", ["Two surprise quarters in a row", "Management expects good growth", "Profit is from normal business, not a one-time sale"]),
+    "policy": ("Policy change", ["The rule is final, not only talk", "It clearly changes sales or profit", "The price has not already jumped a lot"]),
+}
+RFILE = "big_reasons.json"
+
+
+def reasons() -> dict:
+    rows = storage.load(RFILE, [])
+    for x in rows:
+        n = sum(x["checks"])
+        x["say"] = "FOCUS" if n == 3 else "WATCH" if n == 2 else "NOT YET"
+    return {"kinds": {k: {"name": v[0], "checks": v[1]} for k, v in REASONS.items()}, "rows": sorted(rows, key=lambda x: (-sum(x["checks"]), -x["id"]))}
+
+
+def add_reason(body: dict) -> dict:
+    kind, name = body.get("kind"), str(body.get("name", "")).strip()[:60]
+    if kind not in REASONS or not name:
+        raise ValueError("Choose a type and write the sector or company name.")
+    checks = [bool(x) for x in (body.get("checks") or [])][:3]
+    rows = storage.load(RFILE, [])
+    rows.append({"id": max((x["id"] for x in rows), default=0) + 1, "kind": kind, "name": name, "bad": bool(body.get("bad")),
+                 "checks": checks + [False] * (3 - len(checks)), "note": str(body.get("note", "")).strip()[:300],
+                 "day": pd.Timestamp.now(tz="Asia/Kolkata").date().isoformat()})
+    storage.save(RFILE, rows[-200:])
+    return reasons()
+
+
+def remove_reason(rid: int) -> dict:
+    storage.save(RFILE, [x for x in storage.load(RFILE, []) if x["id"] != rid])
+    return reasons()

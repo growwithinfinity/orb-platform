@@ -15,6 +15,9 @@
   <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04140d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M15 6h6v6"/></svg></div><div>ORB Platform<small>Opening-range trading lab</small></div></div>
   <nav class="nav" id="nav">
     <button class="nv on" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="t">Home</span></button>
+    <button class="nv" data-go="guard"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M12 8v5M12 16h.01"/></svg><span class="t">Guard</span></button>
+    <button class="nv" data-go="setups"><svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-8M19 19V7"/><path d="M3 21h18"/></svg><span class="t">Setup Tester</span></button>
+    <button class="nv" data-go="tools"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H6a2 2 0 01-2-2zM20 5h-7v14h5a2 2 0 002-2z"/></svg><span class="t">Tools &amp; Learn</span></button>
     <button class="nv" data-go="data"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="t">Data &amp; Strategy</span></button>
     <button class="nv" data-go="market"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l6-4"/><circle cx="12" cy="12" r="1.5"/></svg><span class="t">Market scanner</span></button>
     <button class="nv" data-go="lab"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/></svg><span class="t">Strategy Lab</span></button>
@@ -80,6 +83,116 @@
       <h2>Latest backtest equity</h2>
       <svg class="chart" id="homeChart" viewBox="0 0 1000 240" preserveAspectRatio="none"></svg>
     </section>
+  </div>
+
+  <!-- ===================== GUARD ===================== -->
+  <div class="page" id="p-guard">
+    <section class="card">
+      <h2>The Guard</h2>
+      <p class="hint">Set your limits when you are calm. The Guard says yes or no to every new trade. It never stops you from closing a trade. It is connected to paper trading. It cannot see or close trades in your broker app, so write those here yourself.</p>
+      <div id="gState"></div>
+    </section>
+    <section class="card">
+      <h2>Ask before you trade</h2>
+      <div class="row">
+        <div><label for="gEntry">Entry price</label><input id="gEntry" type="number" step="any" style="width:130px"></div>
+        <div><label for="gStop">Stop loss</label><input id="gStop" type="number" step="any" style="width:130px"></div>
+        <div><label for="gQty">Quantity</label><input id="gQty" type="number" style="width:110px"></div>
+        <button onclick="gAsk(false)">Ask the Guard</button>
+        <button class="alt" onclick="gAsk(true)">I am taking this trade</button>
+      </div>
+      <div id="gAnswer" aria-live="polite"></div>
+      <div class="row" style="margin-top:14px">
+        <div><label for="gPnl">Trade closed: profit or loss after costs (use - for a loss)</label><input id="gPnl" type="number" step="any" style="width:200px"></div>
+        <button class="alt" onclick="gClose()">Save result</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2>My limits</h2>
+      <p class="hint">A stricter limit starts now. A looser limit starts on the next trading day, so an angry moment cannot change it.</p>
+      <div class="grid" id="gGrid"></div>
+      <div class="row" style="margin-top:14px"><button onclick="gSave()">Save limits</button></div>
+      <div id="gPend"></div>
+    </section>
+    <section class="card"><h2>Today and before</h2><div class="scroll" id="gLog"></div></section>
+  </div>
+
+  <!-- ===================== SETUP TESTER ===================== -->
+  <div class="page" id="p-setups">
+    <section class="card">
+      <h2>Setup Tester</h2>
+      <p class="hint">Tests the setups from your videos and books on old prices, with costs, and marks each one pass or fail. Passing does not promise profit. It only means the setup is good enough to try with fake money.</p>
+      <div class="row">
+        <div><label for="sMarket">Test on</label><select id="sMarket"><option value="NIFTY">Nifty</option><option value="BANKNIFTY">Bank Nifty</option><option value="loaded">Data loaded on the Data page</option></select></div>
+        <button id="sRun" onclick="sGo()">Test all setups</button><span id="sMsg" class="hint" aria-live="polite"></span>
+      </div>
+      <div id="sOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+
+  <!-- ===================== TOOLS ===================== -->
+  <div class="page" id="p-tools">
+    <section class="card">
+      <h2>Read the chart</h2>
+      <p class="hint">Reads the candles loaded on the Data page: trend, RSI, support, resistance and trend line. For information, not a signal.</p>
+      <div class="row"><button onclick="tRead()">Read my chart</button></div><div id="tReadOut"></div>
+    </section>
+    <section class="card">
+      <h2>Morning check</h2>
+      <p class="hint">Get the US market and VIX, then type the GIFT Nifty change. Add rising and falling stocks after 9:30 AM.</p>
+      <div class="row">
+        <button class="alt" onclick="tUs()">Get US market and VIX</button>
+        <div><label for="mNas">Nasdaq %</label><input id="mNas" type="number" step="any" style="width:100px"></div>
+        <div><label for="mDow">Dow %</label><input id="mDow" type="number" step="any" style="width:100px"></div>
+        <div><label for="mVix">India VIX</label><input id="mVix" type="number" step="any" style="width:100px"></div>
+        <div><label for="mGift">GIFT Nifty %</label><input id="mGift" type="number" step="any" style="width:110px"></div>
+        <div><label for="mUp">Rising stocks</label><input id="mUp" type="number" style="width:110px"></div>
+        <div><label for="mDn">Falling stocks</label><input id="mDn" type="number" style="width:110px"></div>
+        <button onclick="tMood()">Show the mood</button>
+      </div><div id="tMoodOut"></div>
+    </section>
+    <section class="card">
+      <h2>Trade size</h2>
+      <div class="row">
+        <div><label for="zRisk">I can lose (Rs)</label><input id="zRisk" type="number" value="500" style="width:120px"></div>
+        <div><label for="zEntry">Entry</label><input id="zEntry" type="number" step="any" style="width:120px"></div>
+        <div><label for="zStop">Stop loss</label><input id="zStop" type="number" step="any" style="width:120px"></div>
+        <div><label for="zLot">Lot size (check on NSE)</label><input id="zLot" type="number" value="65" style="width:150px"></div>
+        <button onclick="tSize()">Work it out</button>
+      </div><div id="tSizeOut"></div>
+    </section>
+    <section class="card">
+      <h2>Fibonacci levels</h2>
+      <div class="row">
+        <div><label for="fLow">Low of the move</label><input id="fLow" type="number" step="any" style="width:130px"></div>
+        <div><label for="fHigh">High of the move</label><input id="fHigh" type="number" step="any" style="width:130px"></div>
+        <div><label for="fAfter">The big move was a</label><select id="fAfter"><option value="rise">rise</option><option value="fall">fall</option></select></div>
+        <button onclick="tFib()">Show levels</button>
+      </div><div id="tFibOut"></div>
+    </section>
+    <section class="card">
+      <h2>Option chooser</h2>
+      <p class="hint">Shows an option trade where the biggest loss is known before you enter. It never suggests selling an option without protection. In our test on real NSE prices, no option strategy passed.</p>
+      <div class="row"><div><label for="oView">I think the market will</label><select id="oView" onchange="oLegs()">
+        <option value="strong_up">rise strongly</option><option value="slow_up">rise slowly</option><option value="strong_down">fall strongly</option>
+        <option value="slow_down">fall slowly</option><option value="sideways">stay sideways</option><option value="big_move">move big, direction unknown</option></select></div>
+        <div><label for="oQty">Quantity</label><input id="oQty" type="number" value="65" style="width:110px"></div></div>
+      <div id="oForm"></div><div class="row"><button onclick="tOpt()">Show profit and loss</button></div><div id="tOptOut"></div>
+    </section>
+    <section class="card">
+      <h2>Big reasons</h2>
+      <p class="hint">Budget, PLI, mega trend, earnings and policy. You add the news, because the software cannot judge news by itself. Three ticks means focus.</p>
+      <div class="row">
+        <div><label for="rKind">Type</label><select id="rKind" onchange="rChecks()"></select></div>
+        <div><label for="rName">Sector or company</label><input id="rName" maxlength="60" style="width:200px"></div>
+        <div><label for="rBad">It is</label><select id="rBad"><option value="">good for it</option><option value="1">bad for it</option></select></div>
+        <div><label for="rNote">Reason or news link</label><input id="rNote" maxlength="300" style="width:260px"></div>
+      </div>
+      <div id="rTicks" class="ticks"></div>
+      <div class="row"><button onclick="rAdd()">Add to list</button></div>
+      <div class="scroll" id="rOut" style="margin-top:12px"></div>
+    </section>
+    <section class="card"><h2>Learn: your videos and books</h2><div id="learn"></div></section>
   </div>
 
   <!-- ===================== DATA & STRATEGY ===================== -->
@@ -245,6 +358,7 @@
       <h2>Paper trading &middot; same strategy, same risk gate, simulated broker</h2>
       <div class="row">
         <div><label>Order approval</label><select id="reqAppr"><option value="0">Automatic</option><option value="1">I approve every entry</option></select></div>
+        <div><label>Guard limits</label><select id="useGuard"><option value="1">On</option><option value="">Off</option></select></div>
         <button onclick="paperReset()">Start / reset session</button>
         <div><label>Replay last N days</label><input id="repDays" type="number" value="5" style="width:90px"></div>
         <button class="alt" onclick="paperReplay(false)">Replay bar-by-bar</button>
@@ -306,6 +420,7 @@
 </div>
 <div id="toasts"></div>
 <script src="/static/app.js"></script>
+<script src="/static/plus.js"></script>
 <script src="/static/fx.js"></script>
 </body>
 </html>

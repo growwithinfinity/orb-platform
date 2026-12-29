@@ -55,6 +55,17 @@ Checks automatically after 15:45 IST while the dashboard is open; if the PC was 
 the next time you press "Check now". Kill switch pauses it at 15% paper drawdown.
 Keep the same folder (the `data` folder holds its history) - do not extract a new copy over it.
 
+## Guard, Setup Tester, Tools & Learn (new)
+- **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
+  weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place
+  yourself. It has no broker connection: it cannot see, block or close trades in your broker app.
+- **Setup Tester** (`engine/setups.py`, `engine/setup_lab.py`): video and book setups as exact rules on 5-minute, 15-minute and daily
+  candles. Pass needs 100+ trades, profit after costs, profit on the newest 20%, worst fall under 15% at 1% risk, profit with double
+  costs and after small number changes, and a luck check divided by the number of setups tested. Then a small AI filter (logistic
+  regression) tries to learn which trades to skip and gets one exam on unseen data. Results are saved in data/setup_lab.json.
+  Nothing here feeds the autopilot or the race.
+- **Tools & Learn** (`engine/tools.py`): chart reading, morning check, trade size, Fibonacci levels, option chooser, big reasons list.
+
 ## Fake-money race (new)
 
 Page "Autopilot": four ideas start on the same day with fake money: a Nifty + gold + US split (calmer funds get more, changed monthly), a safer split (the same, but money leaves a fund while it is falling; it failed our profit test and is here as an experiment in smaller falls), the autopilot rule, and simply holding Nifty. Decided at the close, traded at the next close, 0.15% cost. Never back-filled. It says "too early to judge" for the first 120 market days. Past tests of the split looked good, but gold and US shares both rose a lot in those years, so this race is the real check. It cannot place real orders.

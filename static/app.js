@@ -189,7 +189,7 @@ async function runDay() {
   } catch(e) { err(e); }
 }
 
-async function paperReset() { try { renderPaper(await post("/api/paper/reset", {...readAll(), require_approval: $("reqAppr").value === "1"})); } catch(e){ err(e); } }
+async function paperReset() { try { renderPaper(await post("/api/paper/reset", {...readAll(), require_approval: $("reqAppr").value === "1", use_guard: !!$("useGuard").value})); } catch(e){ err(e); } }
 async function paperReplay(resume) { try { renderPaper(await post("/api/paper/replay", {days: +$("repDays").value, resume})); } catch(e){ err(e); } }
 async function paperState() { renderPaper(await api("/api/paper/state")); }
 async function decide(id, what) { try { renderPaper(await post(`/api/paper/${what}/${id}`)); $("resumeBtn").style.display = ""; } catch(e){ err(e); } }
@@ -199,7 +199,7 @@ function renderPaper(s) {
   const rg = s.opening_range.high != null ? `${s.opening_range.low} – ${s.opening_range.high}` : "n/a";
   const pend = s.pending_orders.filter(p => p.status === "pending");
   $("resumeBtn").style.display = (s.replay_remaining > 0) ? "" : "none";
-  $("paper").innerHTML = (s.risk_halted ? `<div class="banner err">${s.risk_halted}</div>` : "") + `<div class="grid">
+  $("paper").innerHTML = PLUS.paperGuard(s) + (s.risk_halted ? `<div class="banner err">${s.risk_halted}</div>` : "") + `<div class="grid">
     <div class="metric"><small>Paper capital</small><b>${fmt(s.capital)}</b></div>
     <div class="metric"><small>Position</small><b>${op}</b></div>
     <div class="metric"><small>Today's range</small><b>${rg}</b></div>

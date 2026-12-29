@@ -23,8 +23,10 @@ class Fill:
 
 
 class Executor:
-    def __init__(self, cfg: ORBConfig, risk: RiskConfig, bar_minutes: int, capital: float = 1_000_000.0):
+    def __init__(self, cfg: ORBConfig, risk: RiskConfig, bar_minutes: int, capital: float = 1_000_000.0,
+                 gate=None):
         self.cfg, self.risk = cfg, risk
+        self.gate = gate                    # optional second check (the Guard): gate(event, qty) -> reasons to block
         self.strategy = ORBStrategy(cfg, bar_minutes)
         self.capital = self.equity = self.peak = float(capital)
         self.halted, self.halt_reason = False, ""
@@ -50,6 +52,8 @@ class Executor:
                 sl_dist = abs(ev.price - ev.sl)
                 qty, reasons = self.risk.decide(sl_dist, self.cfg.qty, self.cfg.slippage_pts,
                                                 self.day_pnl, self.halted, self.halt_reason)
+                if not reasons and self.gate is not None:
+                    reasons = self.gate(ev, qty)
                 if reasons:
                     self.blocked.append({"ts": ev.ts.isoformat(), "side": ev.side, "price": round(ev.price, 2),
                                          "reasons": reasons})

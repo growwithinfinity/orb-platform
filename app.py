@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, journal, lab, orderblock, news, options_lab, orbscan, race, scanner, storage, store, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, guard, journal, lab, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -384,7 +384,8 @@ def paper_reset(body: dict = Body(default={})):
     cfg, risk, capital = _cfgs(body)
     STATE["replay_queue"] = []
     STATE["paper"] = Session(cfg, D.bar_minutes(df), capital=capital, risk=risk,
-                             require_approval=bool(body.get("require_approval", False)), notifier=NOTIFIER)
+                             require_approval=bool(body.get("require_approval", False)), notifier=NOTIFIER,
+                             guard=guard.Guard(guard.load()[0].s) if body.get("use_guard") else None)
     return STATE["paper"].state()
 
 
@@ -565,3 +566,135 @@ def pine_export(body: dict = Body(default={})):
         return {"code": to_pine(ORBConfig(**cfg_in), float(body.get("capital", 1_000_000)))}
     except (TypeError, ValueError) as e:
         raise HTTPException(400, str(e))
+
+
+# ---------------- the Guard ----------------
+def _bad(fn, *a, **k):
+    """Run a helper and turn a wrong input into a plain message."""
+    try:
+        return fn(*a, **k)
+    except (ValueError, TypeError, KeyError) as e:
+        raise HTTPException(400, str(e) or "Please check the numbers.")
+
+
+@app.get("/api/guard")
+def guard_get():
+    return guard.view()
+
+
+@app.post("/api/guard/settings")
+def guard_settings(body: dict = Body(default={})):
+    return _bad(guard.change, body)
+
+
+@app.post("/api/guard/ask")
+def guard_ask(body: dict = Body(default={})):
+    """Checks a trade you want to place yourself. take=true also counts it. It never places an order."""
+    def work():
+        num = lambda k: float(body[k]) if body.get(k) not in (None, "") else None
+        entry, stop, qty = num("entry"), num("stop"), num("qty")
+        if entry is None or qty is None or entry <= 0 or qty <= 0:
+            raise ValueError("Write the entry price and the quantity.")
+        return guard.ask(None if stop is None else abs(entry - stop) * qty, take=bool(body.get("take")))
+    return _bad(work)
+
+
+@app.post("/api/guard/close")
+def guard_close(body: dict = Body(default={})):
+    return _bad(lambda: guard.close_trade(float(body["pnl"])) if body.get("pnl") not in (None, "") else _raise("Write the profit or loss first."))
+
+
+def _raise(msg: str):
+    raise ValueError(msg)
+
+
+# ---------------- setup tester ----------------
+def _setup_data(market: str):
+    """5-minute candles (Upstox about 2.5 years, or Yahoo about 55 days) and daily candles."""
+    if market == "loaded":
+        df = _need_data()
+        if D.bar_minutes(df) > 15:
+            raise ValueError("The loaded data has big candles. Load 5-minute or 15-minute candles.")
+        return df, setup_lab.to_daily(df), STATE["source"], "Daily setups used only the days in your loaded data."
+    sym = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK"}.get(market)
+    if not sym:
+        raise ValueError("Choose Nifty, Bank Nifty or the loaded data.")
+    note = ""
+    try:
+        intra = upstox.fetch_candles(sym, "5m", 900).between_time("09:15", "15:29")
+    except Exception:
+        note = "Upstox did not answer (is the token saved?), so this used Yahoo: only about 55 days of small candles."
+        intra = D.fetch_yahoo(sym, "5m", 55)
+    return intra[["open", "high", "low", "close"]], _index_daily(sym), market, note
+
+
+@app.post("/api/setups/run")
+def setups_run(body: dict = Body(default={})):
+    market = str(body.get("market", "NIFTY"))
+    if market == "loaded":
+        _need_data()
+
+    def done(res):
+        res["ran_at"] = pd.Timestamp.now(tz="Asia/Kolkata").isoformat(timespec="seconds")
+        res["synthetic"] = market == "loaded" and str(STATE["source"]).startswith("synthetic")
+        storage.save(setup_lab.FILE, res)
+    return setup_lab.run_in_background(lambda: _setup_data(market), done)
+
+
+@app.get("/api/setups/last")
+def setups_last():
+    return {"progress": setup_lab.PROGRESS, "result": setup_lab.last()}
+
+
+# ---------------- tools ----------------
+@app.get("/api/tools/read")
+def tools_read():
+    return _bad(tools.read_chart, _need_data())
+
+
+@app.post("/api/tools/fibonacci")
+def tools_fib(body: dict = Body(default={})):
+    return _bad(lambda: tools.fibonacci(body["low"], body["high"], body.get("after", "rise")))
+
+
+@app.post("/api/tools/size")
+def tools_size(body: dict = Body(default={})):
+    return _bad(lambda: tools.trade_size(body["risk"], body["entry"], body["stop"], body["lot"], body.get("max_lots") or 5))
+
+
+@app.get("/api/tools/options")
+def tools_options():
+    return {k: {"name": v[0], "legs": v[1], "bad": v[2]} for k, v in tools.VIEWS.items()}
+
+
+@app.post("/api/tools/option")
+def tools_option(body: dict = Body(default={})):
+    return _bad(lambda: tools.option_plan(body["view"], body["legs"], body["qty"]))
+
+
+@app.get("/api/tools/us")
+def tools_us():
+    try:
+        return tools.us_and_vix()
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.post("/api/tools/mood")
+def tools_mood(body: dict = Body(default={})):
+    return _bad(lambda: tools.mood(body.get("us") or [], body.get("gift"), body.get("up"), body.get("down"), body.get("vix")))
+
+
+@app.get("/api/reasons")
+def reasons_get():
+    return tools.reasons()
+
+
+@app.post("/api/reasons")
+def reasons_add(body: dict = Body(default={})):
+    return _bad(tools.add_reason, body)
+
+
+@app.post("/api/reasons/remove")
+def reasons_remove(body: dict = Body(default={})):
+    return _bad(lambda: tools.remove_reason(int(body["id"])))

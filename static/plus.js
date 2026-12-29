@@ -1,0 +1,114 @@
+/* Guard, Setup Tester, Tools & Learn. Uses $, api, post, fmt, cls, tbl, err from app.js and toast from fx.js. */
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rs = n => (n < 0 ? "-" : "") + "₹" + fmt(Math.abs(n));
+const val = id => $(id).value;
+const box = (kind, html) => `<div class="banner ${kind}">${html}</div>`;
+const metric = (k, v, c) => `<div class="metric"><small>${k}</small><b class="${c || ""}">${v}</b></div>`;
+const PLUS = {};
+/* like tbl, but the headings marked with * line up with left-aligned text */
+const tblL = (head, rows) => tbl(head, rows).replace(/<th>\*/g, '<th class="l">');
+
+/* ---------- Guard ---------- */
+const GF = [["max_trades","Most trades a day","number"],["daily_loss","Most loss in a day (₹)","number"],["risk_per_trade","Most risk on one trade (₹)","number"],
+  ["cooldown_min","Break after a loss (minutes)","number"],["last_entry","No new trade after","time"],["close_by","Close everything by","time"],
+  ["weekly_loss","Most loss in a week (₹)","number"],["cost_per_trade","Costs of one trade (₹)","number"]];
+const GN = Object.fromEntries(GF.map(([k, n]) => [k, n]));
+$("gGrid").innerHTML = GF.map(([k, n, t]) => `<div><label for="g_${k}">${n}</label><input id="g_${k}" type="${t}" min="0" step="any"></div>`).join("");
+function gShow(s, form = true) {
+  const kind = {NORMAL: "ok2", WARNING: "warn", DONE: "warn", LOCKED: "err"}[s.state];
+  const word = {NORMAL: "Trades allowed", WARNING: "Careful: most of today's limit is used", DONE: "Trades finished for today", LOCKED: "Locked for today"}[s.state];
+  $("gState").innerHTML = (s.first_time ? box("warn", "These are only starting limits. Set your own below and press Save limits.") : "") +
+    `<div class="banner ${kind}"><div class="gbig"><b>${word}</b><div class="gbar"><i class="${s.used_pct >= 100 ? "x" : s.used_pct >= 70 ? "w" : ""}" style="width:${s.used_pct}%"></i></div><span>${s.used_pct}% of today's loss limit used</span></div>
+     ${s.why ? `<div>Reason: ${esc(s.why)}</div>` : ""}${s.message ? `<div style="margin-top:6px">${esc(s.message)}</div>` : ""}</div>
+     <div class="grid" style="margin-top:12px">${metric("You can still lose today", rs(s.left))}${metric("Trades today", s.trades + " of " + s.settings.max_trades)}
+     ${metric("Today", rs(s.pnl), cls(s.pnl))}${metric("This week", rs(s.week_pnl), cls(s.week_pnl))}${metric("Open trade", s.open ? "Yes" : "No")}</div>`;
+  if (form) GF.forEach(([k]) => $("g_" + k).value = s.settings[k]);
+  const p = Object.entries(s.pending);
+  $("gPend").innerHTML = p.length ? box("warn", "Waiting: " + p.map(([k, v]) => `${GN[k]} becomes <b>${esc(v.value)}</b> on ${v.from}`).join(", ") + ".") : "";
+  $("gLog").innerHTML = s.log.length ? tblL(["Time", "*What", "₹"], s.log.map(x => `<tr><td>${esc(x.ts.slice(0, 16).replace("T", " "))}</td><td class="l">${esc(x.what)}</td><td class="${cls(x.rs)}">${x.rs == null ? "-" : fmt(x.rs)}</td></tr>`)) : '<p class="hint">Nothing yet.</p>';
+}
+PLUS.guard = async () => { try { gShow(await api("/api/guard")); } catch (e) { err(e); } };
+async function gSave() {
+  try { const b = {}; GF.forEach(([k]) => b[k] = val("g_" + k)); const s = await post("/api/guard/settings", b); gShow(s);
+    toast(Object.keys(s.pending).length ? "Saved. Looser limits start on the next trading day." : "Limits saved.", "ok"); } catch (e) { err(e); }
+}
+async function gAsk(take) {
+  try { const s = await post("/api/guard/ask", {entry: val("gEntry"), stop: val("gStop"), qty: val("gQty"), take}); gShow(s, false);
+    $("gAnswer").innerHTML = s.allowed ? box("ok2", take ? "<b>Counted.</b> Place the stop loss at your broker now. Save the result here when you close it." : "<b>Yes.</b> This trade is inside your limits. That does not mean it will win.")
+      : box("err", "<b>No.</b> " + s.reasons.map(esc).join(". ") + "."); } catch (e) { err(e); }
+}
+async function gClose() { try { gShow(await post("/api/guard/close", {pnl: val("gPnl")}), false); $("gPnl").value = ""; $("gAnswer").innerHTML = ""; toast("Result saved.", "ok"); } catch (e) { err(e); } }
+PLUS.paperGuard = s => {
+  if (!s.guard) return "";
+  const b = s.blocked.filter(x => x.reasons.some(r => r.startsWith("Guard:")));
+  return box({NORMAL: "ok2", LOCKED: "err"}[s.guard.state] || "warn", `<b>Guard on.</b> Last day: ${s.guard.state.toLowerCase()}, ${s.guard.trades} trade(s), ${rs(s.guard.pnl)}.` +
+    (b.length ? ` It blocked ${b.length} trade(s). Latest reason: ${esc(b[b.length - 1].reasons.map(r => r.replace("Guard: ", "")).join("; "))}. Change your limits on the Guard page, then start a new session.` : ""));
+};
+
+/* ---------- Setup Tester ---------- */
+let S_TIMER = null;
+const VD = {PASS: ["up", "PASS"], FAIL: ["dn", "FAIL"], FEW: ["fail", "TOO FEW TRADES"]}, TFN = {"5m": "5 min", "15m": "15 min", "1d": "1 day"};
+const r2 = x => x == null ? "-" : (x > 0 ? "+" : "") + x.toFixed(2) + "R";
+function mini(a) { if (!a || a.length < 2) return ""; const lo = Math.min(0, ...a), sp = (Math.max(0, ...a) - lo) || 1;
+  return `<svg class="mini" viewBox="0 0 120 30" preserveAspectRatio="none" aria-hidden="true"><path d="${a.map((v, i) => (i ? "L" : "M") + (i * 120 / (a.length - 1)).toFixed(1) + " " + (28 - (v - lo) * 26 / sp).toFixed(1)).join(" ")}" fill="none" stroke="${a[a.length - 1] >= 0 ? "#19E58C" : "#FF3B5C"}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`; }
+function sShow(r) {
+  if (!r.rows) { $("sOut").innerHTML = box("warn", "No test yet. Press Test all setups. For a useful answer, first save your Upstox token on the Data page: it gives about 2.5 years of 5-minute candles."); return; }
+  const a = r.ai, sp = Object.entries(r.span).map(([k, v]) => `${TFN[k]}: ${v[2]} days (${v[0]} to ${v[1]})`).join(" · ");
+  $("sOut").innerHTML = (r.synthetic ? box("err", "This is made-up data. These results mean nothing for real trading.") : "") + r.notes.map(n => box("warn", esc(n))).join("") +
+    box(r.passed ? "ok2" : "warn", `<b>${r.passed} of ${r.tested} setups passed</b> on ${esc(r.market)}. ${r.passed ? "Try them with fake money first." : "None is ready, not even for fake money. That is a useful answer: it saves you real money."}`) +
+    `<p class="hint" style="margin-top:10px">${sp}. R means the money you risk on one trade. +0.10R means you earn ₹10 for every ₹100 risked, on average. Tested ${esc((r.ran_at || "").slice(0, 16).replace("T", " "))}.</p>
+    <div class="scroll" style="max-height:620px">` + tblL(["*Setup", "Result", "*Why", "Trades", "Won", "Before costs", "Costs", "After costs", "Newest 20%", "Luck trades", "Worst fall", "Path"], r.rows.map(x =>
+      `<tr><td class="l"><b>${esc(x.name)}</b><br><small style="color:var(--mute)">${esc(x.source)} · ${TFN[x.tf]}</small></td><td><span class="badge ${VD[x.verdict][0]}">${VD[x.verdict][1]}</span></td><td class="l">${esc(x.why)}</td>
+       <td>${x.trades}</td><td>${x.win_pct == null ? "-" : x.win_pct + "%"}</td><td>${r2(x.before_costs)}</td><td>${x.cost_r == null ? "-" : x.cost_r.toFixed(2) + "R"}</td><td class="${cls(x.avg_r)}">${r2(x.avg_r)}</td><td class="${cls(x.new_avg)}">${r2(x.new_avg)}</td>
+       <td>${r2(x.random_avg)}</td><td>${x.worst_fall == null ? "-" : x.worst_fall + "%"}</td><td>${mini(x.curve)}</td></tr>`)) + `</div>
+    <p class="hint" style="margin-top:8px">"Luck trades" shows what random entries with the same stop and target would earn. "Worst fall" uses 1% risk on every trade. Costs are 0.03% of the price and 2 points on each side.</p>
+    <h3>AI filter</h3><p class="hint">The AI looks at 8 facts about each small-candle trade and learns which ones to skip. It learns on old trades and gets one exam on the newest 20%.</p>` +
+    box({PASS: "ok2", FAIL: "err"}[a.verdict] || "warn", `<b>${VD[a.verdict][1]}</b>: ${esc(a.why)}.`) +
+    (a.exam ? `<div class="grid" style="margin-top:10px">${metric("Exam trades", a.exam)}${metric("AI took", a.took)}${metric("All trades earned", r2(a.all_avg), cls(a.all_avg))}${metric("AI's trades earned", r2(a.ai_avg), cls(a.ai_avg))}${metric("Skipped trades earned", r2(a.skipped_avg), cls(a.skipped_avg))}</div>
+      <p class="hint" style="margin-top:8px">It looked most at: ${a.weights.slice(0, 3).map(w => esc(w[0])).join(", ")}.</p>` : "") +
+    `<h3>Not tested, and why</h3>` + tblL(["*Idea", "*Why"], r.not_tested.map(x => `<tr><td class="l">${esc(x[0])}</td><td class="l">${esc(x[1])}</td></tr>`));
+}
+async function sPoll() {
+  clearTimeout(S_TIMER);
+  try { const j = await api("/api/setups/last"), p = j.progress; $("sRun").disabled = p.running;
+    $("sMsg").textContent = p.running ? `Working: ${p.msg} (${p.done} of ${p.total})` : "";
+    if (p.running) { S_TIMER = setTimeout(sPoll, 1200); return; }
+    sShow(j.result); if (p.error) $("sOut").insertAdjacentHTML("afterbegin", box("err", "The test stopped: " + esc(p.error)));
+  } catch (e) { $("sRun").disabled = false; err(e); }
+}
+PLUS.setups = sPoll;
+async function sGo() { try { $("sRun").disabled = true; await post("/api/setups/run", {market: val("sMarket")}); sPoll(); } catch (e) { $("sRun").disabled = false; err(e); } }
+
+/* ---------- Tools ---------- */
+async function tRead() {
+  try { const r = await api("/api/tools/read"), lv = x => x ? `${fmt(x.price)} <small>(${x.turns} turns)</small>` : "none found";
+    $("tReadOut").innerHTML = `<div class="grid" style="margin-top:12px">${metric("Price", fmt(r.price))}${metric("Market type", r.day_type)}${metric("Fast line against slow line", r.ema_say === "up" ? "Up" : "Down", r.ema_say === "up" ? "pos" : "neg")}${metric("RSI", r.rsi)}${metric("Support", lv(r.support))}${metric("Resistance", lv(r.resistance))}</div>` +
+      box("warn", `At ${esc(r.time.slice(0, 16).replace("T", " "))}. RSI is ${esc(r.rsi_say)}. Trend line: ${esc(r.trend_line)}.${r.yesterday ? ` The day before: high ${fmt(r.yesterday[0])}, low ${fmt(r.yesterday[1])}.` : ""} For this market type: ${esc(r.use)}.`); } catch (e) { err(e); }
+}
+async function tUs() { try { const r = await api("/api/tools/us"); if (r.nasdaq) $("mNas").value = r.nasdaq.pct; if (r.dow) $("mDow").value = r.dow.pct; if (r.vix) $("mVix").value = r.vix.last;
+  toast("Filled. US prices are from " + ((r.nasdaq || r.dow || r.vix).day) + ".", "ok"); } catch (e) { err(e); } }
+async function tMood() { try { const r = await post("/api/tools/mood", {us: [val("mNas"), val("mDow")], gift: val("mGift"), up: val("mUp"), down: val("mDn"), vix: val("mVix")});
+  $("tMoodOut").innerHTML = box(r.total >= 2 ? "ok2" : r.total <= -2 ? "err" : "warn", `<b>${esc(r.say)}</b> Score ${r.total > 0 ? "+" : ""}${r.total} (${r.rows.map(x => esc(x[0]) + " " + (x[1] > 0 ? "+1" : x[1])).join(", ")}). ${esc(r.vix_say || "")} The mood never starts a trade by itself.`); } catch (e) { err(e); } }
+async function tSize() { try { const r = await post("/api/tools/size", {risk: val("zRisk"), entry: val("zEntry"), stop: val("zStop"), lot: val("zLot")});
+  $("tSizeOut").innerHTML = box(r.lots ? "ok2" : "err", `<b>${esc(r.say)}</b>` + (r.lots ? ` Quantity ${r.qty}. Loss at the stop: ${rs(r.loss_at_stop)} before costs. Targets: 1R ${fmt(r.targets["1R"])}, 2R ${fmt(r.targets["2R"])}, 3R ${fmt(r.targets["3R"])}.` : "")); } catch (e) { err(e); } }
+async function tFib() { try { const r = await post("/api/tools/fibonacci", {low: val("fLow"), high: val("fHigh"), after: val("fAfter")});
+  $("tFibOut").innerHTML = tbl(["Level", "Price"], r.levels.map(x => `<tr><td>${x[0]}</td><td>${fmt(x[1])}</td></tr>`)) + `<p class="hint" style="margin-top:8px">Move size ${fmt(r.size)}. 0.70 to 0.79 is the Video 4 ${esc(r.side)}. 0.854 is the 0.146 level of Video 13. Wait for a proof candle.</p>`; } catch (e) { err(e); } }
+let OV = null;
+async function oLegs() { try { OV = OV || await api("/api/tools/options"); const v = OV[val("oView")];
+  $("oForm").innerHTML = `<p style="margin:12px 0 0"><b>${esc(v.name)}</b> works badly when ${esc(v.bad)}.</p>` + v.legs.map((l, i) => `<div class="row legs"><div><label for="ok${i}">${esc(l)}: strike</label><input id="ok${i}" type="number" step="any" style="width:200px"></div><div><label for="op${i}">Premium</label><input id="op${i}" type="number" step="any" style="width:120px"></div></div>`).join("");
+  $("tOptOut").innerHTML = ""; } catch (e) { err(e); } }
+async function tOpt() { try { const n = OV[val("oView")].legs.length, r = await post("/api/tools/option", {view: val("oView"), qty: val("oQty"), legs: [...Array(n).keys()].map(i => [val("ok" + i), val("op" + i)])});
+  $("tOptOut").innerHTML = `<div class="grid" style="margin-top:12px">${metric("Biggest loss", rs(r.biggest_loss), "neg")}${metric("Biggest profit", r.biggest_profit == null ? "No fixed limit" : rs(r.biggest_profit), "pos")}${metric("No profit, no loss at", r.break_even.map(fmt).join(" and ") || "-")}${metric(r.pay_or_get >= 0 ? "You pay" : "You receive", rs(Math.abs(r.pay_or_get)))}</div><p class="hint" style="margin-top:8px">At expiry, before charges, if you hold every part to the end.</p>`; } catch (e) { err(e); } }
+let RK = null;
+function rChecks() { $("rTicks").innerHTML = RK[val("rKind")].checks.map((c, i) => `<label><input type="checkbox" id="rc${i}">${esc(c)}</label>`).join(""); }
+function rShow(j) { RK = j.kinds;
+  if (!$("rKind").options.length) { $("rKind").innerHTML = Object.entries(RK).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join(""); rChecks(); }
+  $("rOut").innerHTML = j.rows.length ? tblL(["*Name", "Type", "Result", "*Note", "Added", ""], j.rows.map(x => `<tr><td class="l"><b>${esc(x.name)}</b></td><td>${esc(RK[x.kind].name)}</td><td><span class="badge ${x.say === "FOCUS" ? (x.bad ? "dn" : "up") : "fail"}">${x.say}${x.bad ? ", BAD NEWS" : ""}</span></td><td class="l">${esc(x.note)}</td><td>${x.day}</td><td><button class="alt" onclick="rDel(${x.id})" aria-label="Remove ${esc(x.name)}">Remove</button></td></tr>`)) : '<p class="hint">Nothing added yet.</p>'; }
+async function rAdd() { try { rShow(await post("/api/reasons", {kind: val("rKind"), name: val("rName"), bad: !!val("rBad"), note: val("rNote"), checks: [0, 1, 2].map(i => $("rc" + i).checked)})); $("rName").value = $("rNote").value = ""; rChecks(); } catch (e) { err(e); } }
+async function rDel(id) { try { rShow(await post("/api/reasons/remove", {id})); } catch (e) { err(e); } }
+let TOOLS_READY = false;
+PLUS.tools = async () => { if (TOOLS_READY) return; TOOLS_READY = true; oLegs();
+  try { rShow(await api("/api/reasons")); const l = await api("/static/learn.json");
+    $("learn").innerHTML = `<details class="lrn" open><summary>Your 15 videos</summary>${tblL(["*Video", "*What it teaches", "*Where it is in the software"], l.videos.map(v => `<tr><td>${esc(v[0])}</td><td class="l">${esc(v[1])}</td><td class="l">${esc(v[2])}</td></tr>`))}</details>` +
+      l.books.map(g => `<details class="lrn"><summary>${esc(g[0])} (${g[1].length} books)</summary>${tblL(["*Book", "*Main idea"], g[1].map(b => `<tr><td class="l"><b>${esc(b[0])}</b><br><small style="color:var(--mute)">${esc(b[1])}</small></td><td class="l">${esc(b[2])}</td></tr>`))}</details>`).join("");
+  } catch (e) { TOOLS_READY = false; err(e); } };

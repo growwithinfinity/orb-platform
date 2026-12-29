@@ -1,0 +1,384 @@
+{
+"videos": [
+[
+"Video 1",
+"8 EMA and 27 EMA cross",
+"Setup Tester"
+],
+[
+"Video 2",
+"Morning market check",
+"Tools: Morning check"
+],
+[
+"Video 3",
+"Six candle patterns",
+"Setup Tester"
+],
+[
+"Video 4",
+"Fibonacci zone 0.70 to 0.79",
+"Setup Tester and Tools"
+],
+[
+"Video 5",
+"Fair value gap",
+"Setup Tester (type 1)"
+],
+[
+"Video 6",
+"Order block",
+"Setup Tester"
+],
+[
+"Video 7",
+"Do not buy the big breakout candle",
+"Setup Tester"
+],
+[
+"Video 8",
+"First-hour box",
+"Setup Tester"
+],
+[
+"Video 9",
+"70 trading skills",
+"Guard, Journal and Tester rules"
+],
+[
+"Video 10",
+"Six smart money ideas",
+"Setup Tester (sweep entry)"
+],
+[
+"Video 11",
+"George Soros: 3 rules",
+"Tools: Big reasons"
+],
+[
+"Video 12",
+"Four risk rules",
+"Guard and Tools: Trade size"
+],
+[
+"Video 13",
+"The 0.146 formula",
+"Setup Tester. An earlier test of about 1,000 trades failed"
+],
+[
+"Fibonacci video",
+"The 0.786 level",
+"Setup Tester and Tools"
+],
+[
+"Guard video",
+"Daily limits when you are calm",
+"Guard page"
+]
+],
+"books": [
+[
+"Charts and indicators",
+[
+[
+"Technical Analysis of the Financial Markets",
+"John Murphy",
+"Trade with the trend. Volume and open interest should support the move.",
+"Trend, volume and open interest checks"
+],
+[
+"Technical Analysis of Stock Trends",
+"Robert Edwards, John Magee",
+"Chart patterns show when a trend may turn or continue.",
+"Breakouts from clear price ranges"
+],
+[
+"Japanese Candlestick Charting Techniques",
+"Steve Nison",
+"Candle shapes show a change in mood. They need proof from the next candle.",
+"Extra proof near support or resistance"
+],
+[
+"New Concepts in Technical Trading Systems",
+"J. Welles Wilder",
+"Gave us RSI, ATR (normal price movement) and ADX (trend strength).",
+"RSI alert, ATR stop loss, ADX trend check"
+],
+[
+"Bollinger on Bollinger Bands",
+"John Bollinger",
+"Bands around the price show if it is high or low compared with recent prices.",
+"Quiet market breakout and sideways trades"
+],
+[
+"Technical Analysis: Power Tools for Active Investors",
+"Gerald Appel",
+"MACD compares two averages to show if a move is gaining or losing speed.",
+"Speed check on the trend"
+],
+[
+"Trading for a Living",
+"Alexander Elder",
+"Check a big time frame first, then a smaller one to enter.",
+"Big chart and small chart must agree"
+],
+[
+"The Art and Science of Technical Analysis",
+"Adam Grimes",
+"Many patterns are just chance. Trust only those that show a real edge in tests.",
+"No pattern is used without a test"
+]
+]
+],
+[
+"Trend following",
+[
+[
+"Way of the Turtle",
+"Curtis Faith",
+"Buy a breakout, sell on a fixed exit and size by how much the market moves.",
+"20-day breakout strategy"
+],
+[
+"Trend Following",
+"Michael Covel",
+"Take many small losses and let a few big winners pay for them.",
+"Never cut a winner without a rule"
+],
+[
+"Following the Trend",
+"Andreas Clenow",
+"One simple trend rule over many markets works better than one market alone.",
+"Test on many stocks and indexes"
+],
+[
+"Dual Momentum Investing",
+"Gary Antonacci",
+"Choose what is strongest, but only if it is also going up by itself.",
+"Sector ranking"
+],
+[
+"Market Wizards",
+"Jack Schwager",
+"Great traders use different methods, but control risk strictly.",
+"Safety rules come before every signal"
+]
+]
+],
+[
+"Growth stocks and strong companies",
+[
+[
+"How to Make Money in Stocks",
+"William O Neil",
+"Strong earnings growth plus a breakout on high volume.",
+"Surprise earnings plus breakout"
+],
+[
+"Trade Like a Stock Market Wizard",
+"Mark Minervini",
+"Buy strong stocks in an uptrend after the price becomes quiet.",
+"Uptrend filter and tight stop loss"
+],
+[
+"Secrets for Profiting in Bull and Bear Markets",
+"Stan Weinstein",
+"Stocks move in four stages: base, rise, top and fall. Buy only in the rise.",
+"Stage label for each stock"
+],
+[
+"How I Made $2,000,000 in the Stock Market",
+"Nicolas Darvas",
+"Price moves in boxes. Buy when it breaks above the box.",
+"Box breakout strategy"
+],
+[
+"One Up on Wall Street",
+"Peter Lynch",
+"Understand why the company will earn more.",
+"A written reason for every stock"
+],
+[
+"Quantitative Momentum",
+"Wesley Gray, Jack Vogel",
+"Stocks that rose steadily often do better than those that jumped once.",
+"Smooth rise score"
+]
+]
+],
+[
+"Short-term trading",
+[
+[
+"Short Term Trading Strategies That Work",
+"Larry Connors, Cesar Alvarez",
+"In a long uptrend, a sharp short fall is often followed by a bounce.",
+"Dip buying with a 2-day RSI"
+],
+[
+"Long-Term Secrets to Short-Term Trading",
+"Larry Williams",
+"A strong move away from the open can continue that day.",
+"Big move from open strategy"
+],
+[
+"Day Trading with Short Term Price Patterns and Opening Range Breakout",
+"Toby Crabel",
+"Quiet days are often followed by big days. The first range of the day matters.",
+"Opening range breakout"
+],
+[
+"Street Smarts",
+"Linda Raschke, Larry Connors",
+"Use pullbacks and failed breakouts, with a close stop loss.",
+"False breakout strategy"
+]
+]
+],
+[
+"Buyers, sellers and liquidity",
+[
+[
+"Trading and Exchanges",
+"Larry Harris",
+"Explains who trades, how orders work and what trading really costs.",
+"Liquidity check and true cost"
+],
+[
+"A Complete Guide to Volume Price Analysis",
+"Anna Coulling",
+"Big volume with a small price move means someone is resisting.",
+"Warning when effort and result differ"
+],
+[
+"Mind Over Markets",
+"James Dalton and others",
+"Price spends most time in a fair value zone. Watch when it leaves.",
+"Fair value zone on the chart"
+]
+]
+],
+[
+"Options",
+[
+[
+"Options as a Strategic Investment",
+"Lawrence McMillan",
+"There is a different option plan for each market view.",
+"Option chooser (section 4)"
+],
+[
+"Option Volatility and Pricing",
+"Sheldon Natenberg",
+"Option price depends heavily on expected movement (volatility).",
+"Shows if options are cheap or costly"
+],
+[
+"Trading Options Greeks",
+"Dan Passarelli",
+"Greeks show how price, time and volatility change an option.",
+"Shows daily time loss and risk"
+],
+[
+"Volatility Trading",
+"Euan Sinclair",
+"Compare expected movement with real movement before trading.",
+"Expected against real movement"
+]
+]
+],
+[
+"Testing and building systems",
+[
+[
+"Building Winning Algorithmic Trading Systems",
+"Kevin Davey",
+"Most ideas fail. Reject them fast, and watch the good ones before using money.",
+"Pass or fail steps"
+],
+[
+"Evidence-Based Technical Analysis",
+"David Aronson",
+"If you test many rules, some will look good only by luck.",
+"Luck check (section 5)"
+],
+[
+"The Evaluation and Optimization of Trading Strategies",
+"Robert Pardo",
+"Set rules on old data, test on the next data, then move ahead and repeat.",
+"Walk-forward test"
+],
+[
+"Algorithmic Trading",
+"Ernest Chan",
+"Some markets trend and some return to average. Costs can kill a good idea.",
+"Trend or sideways check"
+],
+[
+"Advances in Financial Machine Learning",
+"Marcos Lopez de Prado",
+"AI models easily learn noise. Keep test data fully separate.",
+"Strict rules for any AI used later"
+],
+[
+"Systematic Trading",
+"Robert Carver",
+"Mix several simple rules, and trade smaller when the market is wild.",
+"Strategy mix and trade size"
+]
+]
+],
+[
+"Risk and mindset",
+[
+[
+"Trade Your Way to Financial Freedom",
+"Van Tharp",
+"Measure each trade by how much you risked. Size matters as much as entry.",
+"Average result per rupee risked"
+],
+[
+"Trading in the Zone",
+"Mark Douglas",
+"Think in chances. Accept the loss before you enter.",
+"Shows possible loss, discipline score"
+],
+[
+"Reminiscences of a Stock Operator",
+"Edwin Lefevre",
+"Be patient with winners, and do not trade on tips.",
+"No trade without a rule"
+],
+[
+"Fooled by Randomness",
+"Nassim Taleb",
+"Luck often looks like skill. Rare events can wipe you out.",
+"Test on crash days"
+],
+[
+"The Daily Trading Coach",
+"Brett Steenbarger",
+"Review your own trades and improve one habit at a time.",
+"Weekly review page"
+]
+]
+],
+[
+"Big reasons and cycles",
+[
+[
+"The Alchemy of Finance",
+"George Soros",
+"Rising prices can change the real story and push prices further, until it breaks.",
+"Hype warning on mega trends"
+],
+[
+"The Most Important Thing",
+"Howard Marks",
+"Risk is highest when everyone feels safe. Know where you are in the cycle.",
+"Market mood check"
+]
+]
+]
+]
+}
