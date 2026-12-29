@@ -58,3 +58,32 @@ def test_api(monkeypatch):
     monkeypatch.setattr(F.daily, "index_daily", lambda s: market(UP))
     monkeypatch.setattr(A.follow.view, "__defaults__", (lambda s: market(UP), None, F.START))
     assert TestClient(A.app).get("/api/follow").json()["start"] == "2026-12-29"
+
+
+def stock(seed=1, n=400):
+    g = np.random.default_rng(seed)
+    c = 500 * np.exp(np.cumsum(g.normal(.0015, .018, n))); o = np.r_[c[0], c[:-1]] * np.exp(g.normal(0, .004, n))
+    return pd.DataFrame({"open": o, "high": np.maximum(o, c) * 1.006, "low": np.minimum(o, c) * .994, "close": c, "volume": g.lognormal(13, .5, n)}, index=pd.bdate_range("2025-01-01", periods=n))
+
+
+def test_volume_trades_never_use_the_future():
+    seen = 0
+    for seed in range(12):
+        d = stock(seed); full = F.volume_trades(d, "2025-01-01"); seen += len(full)
+        for cut in (150, 233, 311):
+            part = F.volume_trades(d.iloc[:cut], "2025-01-01"); last = str(d.index[cut - 1].date())
+            assert [t for t in part if not t["open"]] == [t for t in full if t["sold"] and t["sold"] <= last]
+            assert [(t["bought"], t["entry"], t["stop"]) for t in part] == [(t["bought"], t["entry"], t["stop"]) for t in full if t["bought"] <= last]
+        for a, b in zip(full, full[1:]):
+            assert a["sold"] < b["bought"] or a["sold"] <= b["bought"]
+            assert a["signal"] < a["bought"]
+    assert seen > 15
+
+
+def test_volume_view_and_bad_prices():
+    d = stock(3); broken = d.copy(); broken.iloc[200, :4] *= 10
+    assert len(F.clean_stock(broken)) == len(d) - 1 and len(F.clean_stock(d)) == len(d)
+    v = F.volume_view(lambda: {"AAA": d, "BBB": stock(4)}, None, "2025-01-01")
+    assert v["stocks"] == 2 and v["finished"] + v["running"] == len(v["trades"]) and "Too early" in v["say"]
+    with pytest.raises(ValueError):
+        F.volume_view(lambda: {})

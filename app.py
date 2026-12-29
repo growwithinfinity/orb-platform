@@ -336,6 +336,14 @@ def follow_view():
         raise HTTPException(502, f"Could not get the daily prices: {e}")
 
 
+@app.get("/api/follow/stocks")
+def follow_stocks():
+    try:
+        return follow.volume_view()
+    except Exception as e:
+        raise HTTPException(502, f"Could not get the stock prices: {e}")
+
+
 @app.get("/api/race/state")
 def race_state():
     return race.view(race.load())

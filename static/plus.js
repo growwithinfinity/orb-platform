@@ -123,6 +123,14 @@ async function fGo() {
       '<p class="hint" style="margin-top:8px">Each trade risks 1% of the starting fake money. 1R is that 1%.</p>';
   } catch (e) { $("folOut").innerHTML = ""; err(e); }
 }
+async function vGo() {
+  $("volOut").innerHTML = '<div class="loading">Checking about 55 stocks. This can take a minute...</div>';
+  try { const v = await api("/api/follow/stocks");
+    $("volOut").innerHTML = box("warn", esc(v.say)) + `<div class="grid" style="margin-top:12px">${metric("Profit so far", rs(v.profit), cls(v.profit))}${metric("Fake money in each trade", rs(v.size))}${metric("Finished trades", v.finished + " of " + v.need)}${metric("Won", v.finished ? v.won : "-")}${metric("Running now", v.running)}</div>
+      <p class="hint" style="margin-top:8px">${v.stocks} stocks checked, prices up to ${v.day}. Costs are 0.15% on each side.</p>` +
+      (v.trades.length ? `<div class="scroll">` + tblL(["*Stock", "Bought", "At", "Stop", "Sold", "At", "Result"], v.trades.map(t => `<tr><td class="l"><b>${esc(t.market)}</b></td><td>${t.bought}</td><td>${fmt(t.entry)}</td><td>${fmt(t.stop)}</td><td>${t.sold || "still open"}</td><td>${fmt(t.exit)}</td><td class="${cls(t.pct)}">${t.pct > 0 ? "+" : ""}${t.pct}%</td></tr>`)) + "</div>" : "");
+  } catch (e) { $("volOut").innerHTML = ""; err(e); }
+}
 PLUS.auto = fGo;
 
 /* hosted copy: show Log out, and check every 5 minutes, while this page is open, that saving still works */

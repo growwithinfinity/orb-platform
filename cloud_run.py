@@ -51,6 +51,13 @@ def main() -> int:
         print("20-day breakout test:", fv["say"])
     except Exception as e:
         print("20-day breakout test skipped today:", e)
+    try:                                                    # volume breakout on stocks, fake money: one line on Fridays only
+        vv = follow.volume_view()
+        print("Volume breakout test:", vv["stocks"], "stocks.", vv["say"])
+        if today.weekday() == 4 and st.get("last_summary") != str(today.date()):
+            out.append(f"FAKE-MONEY volume breakout test: {vv['say']} Running now: {vv['running']}. Profit so far Rs {vv['profit']:,.0f}.")
+    except Exception as e:
+        print("Volume breakout test skipped today:", e)
     if today.weekday() == 4 and st.get("last_summary") != str(today.date()):         # Friday heartbeat so you know it is alive
         for s in st["strategies"]:
             out.append(f"Weekly paper summary: {s['market']} {s['strategy']} {s.get('return_pct', 0)}% vs just holding "

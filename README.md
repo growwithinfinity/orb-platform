@@ -72,6 +72,12 @@ version was tested once on older prices (Nifty 1995 to 2018, Bank Nifty 2005 to 
 not clearly beat random entries and its worst fall was 15.3%, so it FAILED. Buys made money and sells lost, seen only afterwards, which
 is why buy-only needs new prices. Judge it after 30 finished trades, about 3 years. Never real orders.
 
+## Volume breakout on big stocks: fake-money test (new)
+Same file and page. Old-price tests, buy only, after 0.15% a side: 45 big companies 2000 to 2023, +1.71% a trade over 1,698 trades against
++0.81% for random buys (5.9% chance of luck, the limit was 1.7%). Newer prices, 24 companies, July 2023 to June 2026: +1.07% over 123 trades
+against +0.23% (18% chance of luck), and about zero in 2025-26. Not passed. The companies are today's winners, so both numbers are too good.
+"Leaders" (own last year's strongest stocks) lost to an equal mix on the newer prices, so it was dropped. The 25-day dip failed.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place
