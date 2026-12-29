@@ -7,3 +7,4 @@ yfinance
 jugaad-data==0.37.4
 pytest
 httpx
+psycopg[binary]

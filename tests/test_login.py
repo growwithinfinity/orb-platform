@@ -17,7 +17,7 @@ def c(tmp_path, monkeypatch):
 
 
 def test_own_pc_has_no_login(c):
-    assert c.get("/").status_code == 200 and c.get("/api/me").json() == {"login": False}
+    assert c.get("/").status_code == 200 and c.get("/api/me").json() == {"login": False, "save_error": False}
 
 
 def test_server_without_password_shows_nothing(c, monkeypatch):

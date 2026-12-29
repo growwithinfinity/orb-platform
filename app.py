@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, guard, journal, lab, login, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, guard, journal, keep, lab, login, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -21,6 +21,7 @@ from engine.stats import trade_stats
 from engine.strategy import ORBConfig
 from engine.timemachine import day_replay, trades_monte_carlo
 
+keep.start()                 # free server only: bring saved files back before anything reads them
 app = FastAPI(title="ORB Trading Platform")
 STATIC = Path(__file__).parent / "static"
 
@@ -45,6 +46,11 @@ async def _door(request: Request, call_next):
 def _login_page(msg: str = "", code: int = 200):
     html = (STATIC / "login.html").read_text(encoding="utf-8")
     return HTMLResponse(html.replace("<!--MSG-->", f'<p class="bad" role="alert">{msg}</p>' if msg else ""), code)
+
+
+@app.on_event("shutdown")
+def _save_all():
+    keep.stop()
 
 
 @app.get("/healthz")
@@ -84,7 +90,7 @@ def logout():
 
 @app.get("/api/me")
 def me():
-    return {"login": login.needed()}
+    return {"login": login.needed(), "save_error": bool(keep.STATUS["error"])}
 
 
 @app.on_event("startup")
