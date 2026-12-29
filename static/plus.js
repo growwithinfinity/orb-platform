@@ -113,6 +113,18 @@ PLUS.tools = async () => { if (TOOLS_READY) return; TOOLS_READY = true; oLegs();
       l.books.map(g => `<details class="lrn"><summary>${esc(g[0])} (${g[1].length} books)</summary>${tblL(["*Book", "*Main idea"], g[1].map(b => `<tr><td class="l"><b>${esc(b[0])}</b><br><small style="color:var(--mute)">${esc(b[1])}</small></td><td class="l">${esc(b[2])}</td></tr>`))}</details>`).join("");
   } catch (e) { TOOLS_READY = false; err(e); } };
 
+/* ---------- 20-day breakout, fake money ---------- */
+async function fGo() {
+  $("folOut").innerHTML = '<div class="loading">Checking daily prices...</div>';
+  try { const v = await api("/api/follow");
+    $("folOut").innerHTML = box("warn", esc(v.say)) + `<div class="grid" style="margin-top:12px">${metric("Fake money now", rs(v.money), cls(v.money - v.capital))}${metric("Started with", rs(v.capital))}${metric("Finished trades", v.finished + " of " + v.need)}${metric("Won", v.finished ? v.won : "-")}</div>` +
+      tblL(["*Market", "Last day", "Price", "Buy above", "*Now"], v.markets.map(m => `<tr><td class="l"><b>${esc(m.name)}</b></td><td>${m.day}</td><td>${fmt(m.price)}</td><td>${fmt(m.level)}</td><td class="l">${esc(m.state)}</td></tr>`)) +
+      (v.trades.length ? "<h3>Fake trades</h3>" + tblL(["*Market", "Bought", "At", "Stop", "Sold", "At", "Result"], v.trades.map(t => `<tr><td class="l">${esc(t.market)}</td><td>${t.bought}</td><td>${fmt(t.entry)}</td><td>${fmt(t.stop)}</td><td>${t.sold || "still open"}</td><td>${fmt(t.exit)}</td><td class="${cls(t.r)}">${r2(t.r)}</td></tr>`)) : "") +
+      '<p class="hint" style="margin-top:8px">Each trade risks 1% of the starting fake money. 1R is that 1%.</p>';
+  } catch (e) { $("folOut").innerHTML = ""; err(e); }
+}
+PLUS.auto = fGo;
+
 /* hosted copy: show Log out, and check every 5 minutes, while this page is open, that saving still works */
 const meCheck = () => api("/api/me").then(m => { $("outForm").hidden = !m.login; if (m.save_error) toast("Your changes are not being saved right now. Do not close this page. It keeps trying.", "err"); return m; });
 meCheck().then(m => { if (m.login) setInterval(() => meCheck().catch(() => {}), 300000); }).catch(() => {});

@@ -11,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, guard, journal, keep, lab, login, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -326,6 +326,14 @@ def auto_run():
 @app.post("/api/auto/reset")
 def auto_reset():
     return autopilot.reset()
+
+
+@app.get("/api/follow")
+def follow_view():
+    try:
+        return follow.view()
+    except Exception as e:
+        raise HTTPException(502, f"Could not get the daily prices: {e}")
 
 
 @app.get("/api/race/state")

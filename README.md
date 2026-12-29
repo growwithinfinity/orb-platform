@@ -66,6 +66,12 @@ Everyone who logs in shares the same data and Guard limits. The login lasts 30 d
 chart comes back after a sleep; an open paper session does not. While the page is open somewhere, the site stays awake. The once-a-day fake-money race needs the site to
 be opened after 15:45 IST. The copy on your own PC does not change, and the two copies do not share data.
 
+## 20-day breakout, buy only: fake-money test (new)
+`engine/follow.py`, on the Autopilot page and in the daily GitHub job. Rules frozen on 29 Dec 2026, only later signals count. The two-sided
+version was tested once on older prices (Nifty 1995 to 2018, Bank Nifty 2005 to 2018, 301 trades): +0.22R a trade after costs, but it did
+not clearly beat random entries and its worst fall was 15.3%, so it FAILED. Buys made money and sells lost, seen only afterwards, which
+is why buy-only needs new prices. Judge it after 30 finished trades, about 3 years. Never real orders.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place
