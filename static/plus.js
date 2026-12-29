@@ -113,6 +113,6 @@ PLUS.tools = async () => { if (TOOLS_READY) return; TOOLS_READY = true; oLegs();
       l.books.map(g => `<details class="lrn"><summary>${esc(g[0])} (${g[1].length} books)</summary>${tblL(["*Book", "*Main idea"], g[1].map(b => `<tr><td class="l"><b>${esc(b[0])}</b><br><small style="color:var(--mute)">${esc(b[1])}</small></td><td class="l">${esc(b[2])}</td></tr>`))}</details>`).join("");
   } catch (e) { TOOLS_READY = false; err(e); } };
 
-/* hosted copy: show Log out, and warn when saving to the database fails */
+/* hosted copy: show Log out, and check every 5 minutes, while this page is open, that saving still works */
 const meCheck = () => api("/api/me").then(m => { $("outForm").hidden = !m.login; if (m.save_error) toast("Your changes are not being saved right now. Do not close this page. It keeps trying.", "err"); return m; });
-meCheck().then(m => { if (m.login) setInterval(() => document.hidden || meCheck().catch(() => {}), 120000); }).catch(() => {});
+meCheck().then(m => { if (m.login) setInterval(() => meCheck().catch(() => {}), 300000); }).catch(() => {});

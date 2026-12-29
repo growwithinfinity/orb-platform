@@ -62,8 +62,8 @@ them back on every start.
 1. Make a free project on neon.com and copy its connection string.
 2. Open https://render.com/deploy?repo=https://github.com/growwithinfinity/orb-platform
 3. Fill in `DATABASE_URL` (the connection string) and `ORB_PASSWORD` (12 characters or more, your choice). Never put them in this repo.
-Everyone who logs in shares the same data and Guard limits. The login lasts 30 days; a new `ORB_PASSWORD` logs everyone out. Loaded
-charts and an open paper session are only in memory, so they are gone after a sleep. The once-a-day fake-money race needs the site to
+Everyone who logs in shares the same data and Guard limits. The login lasts 30 days; a new `ORB_PASSWORD` logs everyone out. The loaded
+chart comes back after a sleep; an open paper session does not. While the page is open somewhere, the site stays awake. The once-a-day fake-money race needs the site to
 be opened after 15:45 IST. The copy on your own PC does not change, and the two copies do not share data.
 
 ## Guard, Setup Tester, Tools & Learn (new)

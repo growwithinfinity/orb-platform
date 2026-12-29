@@ -7,6 +7,7 @@ from pathlib import Path
 import pandas as pd
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
@@ -36,6 +37,8 @@ async def _door(request: Request, call_next):
                 return JSONResponse({"detail": "Please log in again."}, 401)
             return RedirectResponse("/login", 303)
     r = await call_next(request)
+    if path.startswith("/api/data/") and request.method == "POST":
+        await run_in_threadpool(_keep_chart)
     if login.needed():
         r.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"})
         if not path.startswith("/static/"):
@@ -118,6 +121,36 @@ def _auto_thread():
     threading.Thread(target=loop, daemon=True).start()
 STATE: dict = {"df": None, "source": None, "paper": None, "last_bt": None, "replay_queue": []}
 NOTIFIER = Notifier()
+
+
+CHART = {"df": None}            # the chart that is already saved (hosted copy only)
+
+
+def _keep_chart() -> None:
+    """Free server: remember the loaded chart, so it is still there after a sleep."""
+    df = STATE["df"]
+    if not keep.STATUS["on"] or df is None or df is CHART["df"]:
+        return
+    p = storage.path("loaded_chart.csv")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(p, float_format="%.2f")
+    storage.save("loaded_chart.json", {"source": STATE["source"]})
+    CHART["df"] = df
+
+
+def _bring_chart() -> None:
+    p = storage.path("loaded_chart.csv")
+    if not keep.STATUS["on"] or not p.exists():
+        return
+    try:
+        df = pd.read_csv(p, index_col=0)
+        df.index = pd.to_datetime(df.index, utc=True).tz_convert(D.TZ)
+        STATE["df"], STATE["source"], CHART["df"] = df, storage.load("loaded_chart.json", {}).get("source") or "saved chart", df
+    except Exception:
+        pass                    # a broken chart file must never stop the site
+
+
+_bring_chart()
 
 
 def _need_data() -> pd.DataFrame:
