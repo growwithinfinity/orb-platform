@@ -779,6 +779,19 @@ def tools_size(body: dict = Body(default={})):
     return _bad(lambda: tools.trade_size(body["risk"], body["entry"], body["stop"], body["lot"], body.get("max_lots") or 5))
 
 
+@app.get("/api/tools/last")
+def tools_last():
+    try:
+        return tools.last_close_and_vix()
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.post("/api/tools/range")
+def tools_range(body: dict = Body(default={})):
+    return _bad(lambda: tools.day_range(body.get("close"), body.get("vix"), body.get("open")))
+
+
 @app.get("/api/tools/options")
 def tools_options():
     return {k: {"name": v[0], "legs": v[1], "bad": v[2]} for k, v in tools.VIEWS.items()}

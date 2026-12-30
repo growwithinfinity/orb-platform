@@ -78,6 +78,11 @@ Same file and page. Old-price tests, buy only, after 0.15% a side: 45 big compan
 against +0.23% (18% chance of luck), and about zero in 2025-26. Not passed. The companies are today's winners, so both numbers are too good.
 "Leaders" (own last year's strongest stocks) lost to an equal mix on the newer prices, so it was dropped. The 25-day dip failed.
 
+## The "All 3 Guides" PDF (new)
+- Day range (`tools.day_range`): last close x India VIX / 1600. Checked Aug 2021 to Jun 2026, 1,205 days: closed inside 85.0%, touched a line 27%.
+- Value band and Bollinger + RSI (5 minutes, `setups.py`): both FAILED on Nifty 2017-2026, Bank Nifty 2021-2026 and 24 stocks 2021-2026.
+  After costs, value band lost 0.46R, 0.34R and 0.30R a trade; Bollinger + RSI lost 0.95R, 0.73R and 0.74R.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place

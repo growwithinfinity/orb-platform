@@ -89,6 +89,10 @@ async function tUs() { try { const r = await api("/api/tools/us"); if (r.nasdaq)
   toast("Filled. US prices are from " + ((r.nasdaq || r.dow || r.vix).day) + ".", "ok"); } catch (e) { err(e); } }
 async function tMood() { try { const r = await post("/api/tools/mood", {us: [val("mNas"), val("mDow")], gift: val("mGift"), up: val("mUp"), down: val("mDn"), vix: val("mVix")});
   $("tMoodOut").innerHTML = box(r.total >= 2 ? "ok2" : r.total <= -2 ? "err" : "warn", `<b>${esc(r.say)}</b> Score ${r.total > 0 ? "+" : ""}${r.total} (${r.rows.map(x => esc(x[0]) + " " + (x[1] > 0 ? "+1" : x[1])).join(", ")}). ${esc(r.vix_say || "")} The mood never starts a trade by itself.`); } catch (e) { err(e); } }
+async function tLast() { try { const r = await api("/api/tools/last"); $("dClose").value = r.close; $("dVix").value = r.vix; toast("Filled. Prices are from " + r.day + ".", "ok"); } catch (e) { err(e); } }
+async function tRange() { try { const r = await post("/api/tools/range", {close: val("dClose"), vix: val("dVix"), open: val("dOpen")});
+  $("tRangeOut").innerHTML = `<div class="grid" style="margin-top:12px">${metric("Points", fmt(r.points))}${r.upper ? metric("Upper line", fmt(r.upper)) + metric("Lower line", fmt(r.lower)) : ""}</div>` +
+    `<p class="hint" style="margin-top:8px">${r.upper ? "On about 27 of 100 days price touches a line. After a touch, it closed back inside a bit less than half the time." : "Type today's open after 9:15 to see the two lines."}</p>`; } catch (e) { err(e); } }
 async function tSize() { try { const r = await post("/api/tools/size", {risk: val("zRisk"), entry: val("zEntry"), stop: val("zStop"), lot: val("zLot")});
   $("tSizeOut").innerHTML = box(r.lots ? "ok2" : "err", `<b>${esc(r.say)}</b>` + (r.lots ? ` Quantity ${r.qty}. Loss at the stop: ${rs(r.loss_at_stop)} before costs. Targets: 1R ${fmt(r.targets["1R"])}, 2R ${fmt(r.targets["2R"])}, 3R ${fmt(r.targets["3R"])}.` : "")); } catch (e) { err(e); } }
 async function tFib() { try { const r = await post("/api/tools/fibonacci", {low: val("fLow"), high: val("fHigh"), after: val("fAfter")});
@@ -109,7 +113,7 @@ async function rDel(id) { try { rShow(await post("/api/reasons/remove", {id})); 
 let TOOLS_READY = false;
 PLUS.tools = async () => { if (TOOLS_READY) return; TOOLS_READY = true; oLegs();
   try { rShow(await api("/api/reasons")); const l = await api("/static/learn.json");
-    $("learn").innerHTML = `<details class="lrn" open><summary>Your 15 videos</summary>${tblL(["*Video", "*What it teaches", "*Where it is in the software"], l.videos.map(v => `<tr><td>${esc(v[0])}</td><td class="l">${esc(v[1])}</td><td class="l">${esc(v[2])}</td></tr>`))}</details>` +
+    $("learn").innerHTML = `<details class="lrn" open><summary>Your ${l.videos.length} videos</summary>${tblL(["*Video", "*What it teaches", "*Where it is in the software"], l.videos.map(v => `<tr><td>${esc(v[0])}</td><td class="l">${esc(v[1])}</td><td class="l">${esc(v[2])}</td></tr>`))}</details>` +
       l.books.map(g => `<details class="lrn"><summary>${esc(g[0])} (${g[1].length} books)</summary>${tblL(["*Book", "*Main idea"], g[1].map(b => `<tr><td class="l"><b>${esc(b[0])}</b><br><small style="color:var(--mute)">${esc(b[1])}</small></td><td class="l">${esc(b[2])}</td></tr>`))}</details>`).join("");
   } catch (e) { TOOLS_READY = false; err(e); } };
 

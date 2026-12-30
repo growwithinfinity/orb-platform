@@ -237,3 +237,16 @@ def test_api():
     assert not j["progress"]["error"] and j["result"]["synthetic"] and j["result"]["tested"] == len(S.SETUPS)
     x = c.post("/api/reasons", json={"kind": "pli", "name": "<b>X</b>", "checks": [1, 1, 1]}).json()["rows"][0]
     assert x["say"] == "FOCUS" and not c.post("/api/reasons/remove", json={"id": x["id"]}).json()["rows"]
+
+
+def test_guide_pdf():
+    r = T.day_range(25885, 16.84, 25839)                                # the PDF's own example: 272, 26,111 and 25,567
+    assert (round(r["points"]), round(r["upper"]), round(r["lower"])) == (272, 26111, 25567)
+    assert T.day_range(25885, 16.84)["upper"] is None
+    with pytest.raises(ValueError):
+        T.day_range(25885, "")
+    flat = [(100, 101, 99, 100)] * 8
+    b = bars(flat + [(100, 104, 100, 103), (103, 103.2, 101, 102.5), (102.5, 104, 102, 103.8)])
+    assert S.value_band(b) == []                                        # a red candle on the line is not proof, and it never came back
+    b = bars(flat + [(100, 104, 100, 103), (101.2, 103, 101.1, 102.5)])
+    assert [s[0] for s in S.value_band(b)] == [9]                       # broke out, touched the top line, closed green above it

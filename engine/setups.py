@@ -233,6 +233,34 @@ def sweep(b: Bars, past=0.1, back=3, give=0.3):
     return out
 
 
+def value_band(b: Bars, vol=None, wait=12, start=585, r=2.0):
+    """Guide PDF, video 2. Band = average of the day's candle highs / lows so far. Break above it, come back, hold, buy."""
+    out = []
+    for a, z in b.days():
+        k = np.arange(1, z - a + 1)
+        top, bot = np.cumsum(b.h[a:z]) / k, np.cumsum(b.l[a:z]) / k
+        i = a + 1
+        while i < z:
+            j = i - a
+            if b.mins[i] < start or not (b.c[i] > top[j] and b.c[i - 1] <= top[j - 1]) or (vol is not None and vol[i] < 1.5 * vol[a:i].mean()):
+                i += 1; continue
+            q = i + 1
+            while q < min(i + 1 + wait, z) and b.c[q] >= bot[q - a]:
+                if b.l[q] <= top[q - a] < b.c[q] and b.c[q] > b.o[q]:
+                    out.append((q, bot[q - a] - 0.1 * b.atr[q], ("R", r)))
+                    break
+                q += 1
+            i = q + 1
+    return out
+
+
+def bollinger_rsi(b: Bars, n=20, k=2.0, low=30.0):
+    """Guide PDF, video 3. RSI under 30 and the candle goes under the lower band: buy, target the upper band."""
+    s = pd.Series(b.c).rolling(n); mid, sd = s.mean().to_numpy(), s.std(ddof=0).to_numpy()
+    hit = (b.rsi < low) & (b.l < mid - k * sd)
+    return [(i, b.l[i] - 0.1 * b.atr[i], mid[i] + k * sd[i]) for i in np.flatnonzero(hit & ~np.r_[False, hit[:-1]]) if i > 60]
+
+
 def opening_range(b: Bars, minutes=15):
     """Book: opening range breakout (Crabel). Stop on the other side, out at the end of the day. No volume check."""
     out = []
@@ -367,6 +395,8 @@ SETUPS = {
     "fvg": ("Fair value gap, type 1", "Video 5", "5m", fair_value_gap, None, ({"min_gap": 0.4}, {"min_gap": 0.7})),
     "retest": ("Breakout, then wait for the pullback", "Video 7", "5m", breakout_retest, None, ({"big": 1.8}, {"big": 2.2})),
     "orb": ("Opening range, first 15 minutes", "Books", "5m", opening_range, None, ({"minutes": 30}, {"minutes": 20})),
+    "vband": ("Value band, break and come back", "Guide video 2", "5m", value_band, None, ({"wait": 8}, {"wait": 18})),
+    "bbrsi": ("Bollinger Bands + RSI", "Guide video 3", "5m", bollinger_rsi, None, ({"k": 1.8}, {"k": 2.2})),
     "ema827": ("8 EMA and 27 EMA cross", "Video 1", "15m", ema_two_line, x_video1, ({"fast": 9, "slow": 21}, {"slow": 30})),
     "hammer": ("Hammer / shooting star", "Video 3", "15m", hammer, None, ({"wick": 1.8}, {"wick": 2.5})),
     "soldiers": ("3 white soldiers / 3 black crows", "Video 3", "15m", soldiers, None, ({"body": 0.5}, {"body": 0.7})),
