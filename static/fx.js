@@ -337,16 +337,17 @@ function raceChart(st) {
     L.map(x => `<path d="${x.v.map((y, i) => (i ? "L" : "M") + (i * W / (x.v.length - 1)).toFixed(1) + " " + Y(y)).join(" ")}" fill="none" stroke="${RACE_COL[x.id]}" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`).join("") + "</svg>";
 }
 function showRace(st) {
-  const el = g("raceOut"); g("raceStart").style.display = st.racers.length ? "none" : "";
+  const el = g("raceOut"); g("raceStart").style.display = st.racers.length ? "none" : ""; RACE_CLOUD = !!st.cloud;
   if (!st.racers.length) { el.innerHTML = '<div class="empty">Not started. Press "Start the race".</div>'; return; }
   const holds = r => Object.keys(r.weights).length ? Object.entries(r.weights).filter(x => x[1] > .001).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ") : (st.days ? "Cash" : "Buys next market day");
   el.innerHTML = '<style>#raceOut td:first-child,#raceOut th:first-child{text-align:left;white-space:normal}</style>' +
     `<div class="banner ${st.days < st.min_days ? "warn" : "ok2"}" style="margin-top:0">${st.verdict}</div>` + (st.note ? `<div class="banner err">${st.note}</div>` : "") +
     tbl(["Idea", "Worth now", "Result", "Worst fall", "Holding now"], st.racers.map(r => `<tr><td><span style="color:${RACE_COL[r.id]}">&#9679;</span> <b>${r.name}</b><br><small style="color:var(--mute)">${r.what}</small></td><td>&#8377;${fmt(Math.round(r.equity))}</td><td class="${cls(r.return_pct)}">${r.return_pct > 0 ? "+" : ""}${r.return_pct}%</td><td>${r.worst_fall_pct}%</td><td>${holds(r)}</td></tr>`)) +
-    (st.days ? raceChart(st) : "") + `<small style="color:var(--mute)">Started after the close on ${st.start}. Prices counted up to ${st.last}. Costs of 0.15% per trade included, taxes not included.${st.price_check ? "<br>" + st.price_check.text : ""}</small>`;
+    (st.days ? raceChart(st) : "") + `<small style="color:var(--mute)">Started after the close on ${st.start}. Prices counted up to ${st.last}. Costs of 0.15% per trade included, taxes not included.${st.price_check ? "<br>" + st.price_check.text : ""}${st.cloud ? "<br>This race runs by itself on GitHub every market day, in the evening or night." : ""}</small>`;
 }
+let RACE_CLOUD = false;
 window.raceLoad = async function () { try { showRace(await api("/api/race/state")); } catch (e) { err(e); } };
-window.raceGo = async function (what) { g("raceOut").innerHTML = '<div class="loading">Checking real prices...</div>'; try { showRace(await post("/api/race/" + what, {})); } catch (e) { raceLoad(); err(e); } };
+window.raceGo = async function (what) { if (what === "run" && RACE_CLOUD) return raceLoad(); g("raceOut").innerHTML = '<div class="loading">Checking real prices...</div>'; try { showRace(await post("/api/race/" + what, {})); } catch (e) { raceLoad(); err(e); } };
 
 /* ---------- market pages ---------- */
 window.runScan = async function (useWl) {

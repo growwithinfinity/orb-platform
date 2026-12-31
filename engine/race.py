@@ -13,7 +13,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from engine import daily, price_check, storage
+from engine import daily, price_check, prices, storage
 from engine.autopilot import IST, completed
 
 FILE = "race.json"
@@ -40,9 +40,11 @@ def clean(p: pd.DataFrame) -> pd.DataFrame:
 
 def fetch() -> pd.DataFrame:
     """Daily closes: the three funds (dividends and splits adjusted) and the Nifty index (IDX, only for the autopilot rule)."""
-    import yfinance as yf
-    raw = yf.download(list(FUNDS.values()), period="3y", interval="1d", auto_adjust=True, progress=False)["Close"]
-    p = raw.rename(columns={v: k for k, v in FUNDS.items()})[list(FUNDS)]
+    got = prices.grab(list(FUNDS.values()), period="3y", auto_adjust=True)
+    lost = [k for k, v in FUNDS.items() if v not in got]
+    if lost:
+        raise RuntimeError(f"No price came for: {', '.join(lost)}")
+    p = pd.DataFrame({k: got[v]["close"] for k, v in FUNDS.items()})
     p.index = pd.DatetimeIndex(p.index).tz_localize(None).normalize()
     p["IDX"] = daily.index_daily("^NSEI")["close"].reindex(p.index)
     return clean(p)
@@ -147,7 +149,10 @@ def run(get=fetch, now: datetime | None = None) -> dict:
         p = completed(get(), now)
         chk = price_check.check(p)
         wrong = [b["day"] for b in chk["bad"] if b["day"] > st["last"]]        # days already counted stay counted
-        advance(st, p[p.index < pd.Timestamp(wrong[0])] if wrong else p)
+        moved = advance(st, p[p.index < pd.Timestamp(wrong[0])] if wrong else p)
+        late = int(np.busday_count(st["last"], (now or datetime.now(IST)).date()))
+        if not moved and late > 3 and not st["note"]:
+            st["note"] = f"No new price for {late} weekdays. The last day counted is {st['last']}."
         if wrong and not st["note"]:
             st["note"] = f"Waiting: {chk['text']} Nothing was counted from that day on."
         st["price_check"] = chk

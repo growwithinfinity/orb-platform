@@ -99,6 +99,14 @@ against +0.23% (18% chance of luck), and about zero in 2025-26. Not passed. The 
 - Tools: can a quick trade pay, risk report, how much to risk (half Kelly, 2% at most). Footprint: bought/sold table and absorption hints.
 - Not added: the AI screenshot tool (reel 7) and the real-money bot (reel 9). This software never places real orders.
 
+## 31 Dec 2026: every setup again, and the split with a trend rule
+- All 37 setups, longest prices we have (Nifty daily 1995-2025, 5 minutes 2017-2026; Bank Nifty 2005-2025 and 2021-2026): 0 passed.
+  Best with enough trades: 20-day breakout +0.23R over 413 trades, but luck chance 15 to 17% and Nifty's worst fall 15.3%. Every 5-minute setup lost.
+- Nifty + gold + US split, each part held only above its 10-month average, else cash at 5.5%: 1996-2025 10.4% a year, worst fall 12.6% (plain split 11.4%, 22.8%).
+  1974-1995 gold + US, cash at 8%: 12.3%, 17.1% (plain 13.2%, 23.7%). Return for its risk was a hair lower in the old years, so it missed one of its rules.
+  A close cousin, "Safer split", is already in the race.
+- `engine/prices.py`: safe Yahoo downloads. Parallel downloads blocked each other on GitHub and the race skipped a day.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place

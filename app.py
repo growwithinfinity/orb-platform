@@ -371,9 +371,32 @@ def follow_stocks():
         raise HTTPException(502, f"Could not get the stock prices: {e}")
 
 
+CLOUD = {"at": 0.0, "race": None}
+
+
+def _cloud_race() -> dict | None:
+    """The race that runs every market day on GitHub (public file, no keys). Looked up at most every 10 minutes."""
+    import time
+    if time.time() - CLOUD["at"] > 600:
+        CLOUD["at"] = time.time()
+        try:
+            import httpx
+            r = httpx.get("https://raw.githubusercontent.com/growwithinfinity/orb-platform/main/cloud_state/race.json", timeout=10)
+            r.raise_for_status()
+            CLOUD["race"] = race.view(r.json())
+        except Exception:
+            pass
+    return CLOUD["race"]
+
+
 @app.get("/api/race/state")
 def race_state():
-    return race.view(race.load())
+    mine = race.view(race.load())
+    if not mine["racers"] and not os.getenv("ORB_NO_CLOUD"):
+        c = _cloud_race()
+        if c:
+            return {**c, "cloud": True}
+    return mine
 
 
 @app.post("/api/race/start")

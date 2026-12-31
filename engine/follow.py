@@ -10,7 +10,7 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from engine import daily, scanner, setup_lab, setups, storage, upstox
+from engine import daily, prices, scanner, setup_lab, setups, storage, upstox
 from engine.autopilot import IST, completed
 
 START = "2026-12-29"
@@ -81,15 +81,13 @@ V_COST, V_SIZE, V_NEED, V_HOLD = 0.0015, 50_000.0, 100, 60      # cost per side,
 
 
 def fetch_stocks() -> dict[str, pd.DataFrame]:
-    import yfinance as yf
     names = {s: scanner.to_yahoo(upstox.RENAMED.get(s, s)) for s in scanner.UNIVERSE}
-    raw = yf.download(list(names.values()), start=V_FROM, interval="1d", auto_adjust=False, progress=False, group_by="ticker", threads=True)
+    got = prices.grab(list(names.values()), start=V_FROM, auto_adjust=False)
     out = {}
     for s, y in names.items():
-        try:
-            d = clean_stock(raw[y].rename(columns=str.lower)[["open", "high", "low", "close", "volume"]].dropna())
-        except KeyError:
+        if y not in got:
             continue
+        d = clean_stock(got[y][["open", "high", "low", "close", "volume"]].dropna())
         if len(d) > 80:
             out[s] = d
     return out
