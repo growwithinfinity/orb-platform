@@ -946,6 +946,59 @@ def gap_sweep(b: Bars, tol=0.5, min_gap=0.5, wait=60, need=2.0):
     return out
 
 
+def ema5_alert(b: Bars, n=5, r=2.5):
+    """Reel: 5 EMA. A candle fully below the 5 EMA is the alert. Buy when the next candle closes above its high."""
+    e, out = ema(b.c, n), []
+    for i in range(20, len(b)):
+        if b.h[i - 1] < e[i - 1] and b.day[i] == b.day[i - 1] and b.c[i] > b.h[i - 1]:
+            out.append((i, min(b.l[i - 1], b.l[i]), ("R", r)))
+    return out
+
+
+def orb_retest(b: Bars, wait=120, tol=0.02, r=1.2, first=15):
+    """Reel: 15-minute range. Close above it, come back to its top (tol, in %) within `wait` minutes, next candle closes higher."""
+    out = []
+    for a, z in b.days():
+        f = a + int(np.searchsorted(b.mins[a:z], 555 + first))
+        if b.mins[a] != 555 or f == a or f >= z:
+            continue
+        hi, lo = b.h[a:f].max(), b.l[a:f].min()
+        near, brk = abs(hi) * tol / 100, None
+        for i in range(f, z - 1):
+            if brk is None:
+                if b.c[i] > hi:
+                    brk = i
+                elif b.c[i] < lo:
+                    break
+                continue
+            if b.mins[i] - b.mins[brk] > wait or b.c[i] < hi - near:
+                break
+            if b.l[i] <= hi + near and b.c[i + 1] > max(hi, b.c[i]):
+                out.append((i + 1, min(b.l[max(brk + 1, i - 2):i + 2].min(), hi) - 0.05 * b.atr[i + 1], ("R", r)))
+                break
+    return out
+
+
+def yday_pullback(b: Bars, r=2.0, near=0.25):
+    """Reel: break of yesterday's high, pullback to the 9 EMA above the day's average price, green candle.
+    The index has no volume, so the plain average of the day's prices stands in for VWAP."""
+    e, out, ds, tp = ema(b.c, 9), [], b.days(), (b.h + b.l + b.c) / 3
+    for (pa, pz), (a, z) in zip(ds, ds[1:]):
+        ph, avg, brk = b.h[pa:pz].max(), np.cumsum(tp[a:z]) / np.arange(1, z - a + 1), None
+        for i in range(a, z):
+            if brk is None:
+                if b.c[i] > ph:
+                    brk = i
+                continue
+            if b.c[i] < ph - b.atr[i]:
+                brk = None
+                continue
+            if b.l[i] <= e[i] + near * b.atr[i] and b.c[i] > max(e[i], avg[i - a], b.o[i], ph):
+                out.append((i, min(b.l[i], b.l[i - 1]) - 0.1 * b.atr[i], ("R", r)))
+                break
+    return out
+
+
 # key: (name, where it came from, candle size, function, early exit, two small changes for the "is it fragile?" test)
 SETUPS = {
     "box": ("First-hour box, as in the video", "Video 8", "5m",
@@ -996,6 +1049,9 @@ SETUPS = {
     "dtop": ("Double top or bottom, neckline retest", "Apollo reel 4", "15m", double_retest, None, ({"tol": 0.4}, {"tol": 0.7})),
     "hamfloor": ("Hammer that sweeps the range floor", "Apollo reel 5", "15m", hammer_floor, None, ({"tol": 0.4}, {"tol": 0.7})),
     "gapsweep": ("Gap, two equal lows, sweep into the old level", "Apollo reel 6", "15m", gap_sweep, None, ({"tol": 0.4}, {"tol": 0.7})),
+    "ema5": ("5 EMA alert candle", "Reel: 5 EMA", "15m", ema5_alert, None, ({"n": 4}, {"n": 6})),
+    "orbre": ("Opening range, wait for the retest", "Reel: 70% ORB", "15m", orb_retest, None, ({"wait": 90}, {"tol": 0.03})),
+    "ydpull": ("Yesterday's high breaks, pullback to the 9 EMA", "Reel: PB strategy", "15m", yday_pullback, None, ({"r": 2.4}, {"near": 0.4})),
     "d_ema": ("9 and 21 EMA cross", "Books", "1d", d_ema, x_ema, ({"slow": 19}, {"slow": 23})),
     "d_break": ("20-day breakout", "Books", "1d", d_breakout, x_low10, ({"n": 15}, {"n": 25})),
     "d_pull": ("Pullback in a trend", "Books", "1d", d_pullback, x_ema21, ({"n": 18}, {"n": 25})),

@@ -12,6 +12,7 @@ import threading
 import numpy as np
 import pandas as pd
 
+from . import edges
 from . import setups as S
 from . import storage
 
@@ -237,7 +238,7 @@ def run(intra: pd.DataFrame | None, daily: pd.DataFrame | None, label: str = "",
     bars = {k: S.Bars.of(d, k != "1d") for k, d in frames.items()}
     flips = {k: b.flip() for k, b in bars.items()}
     todo = [k for k, v in S.SETUPS.items() if v[2] in bars]
-    rows, pool = [], []
+    rows, pool, costs = [], [], []
     for n, key in enumerate(todo):
         tick(n, S.SETUPS[key][0])
         tf = S.SETUPS[key][2]; b, f = bars[tf], flips[tf]
@@ -245,11 +246,12 @@ def run(intra: pd.DataFrame | None, daily: pd.DataFrame | None, label: str = "",
         rows.append(row)
         if tf != "1d":
             pool += [(b.ts[t["e"]], facts(b, f, t), t["r"]) for t in trades]
+            costs += [(t["cost"], t["r"]) for t in trades]
     tick(len(todo), "AI filter")
     span = {k: [str(d.index[0])[:10], str(d.index[-1])[:10], int(d.index.normalize().nunique())] for k, d in frames.items()}
     order = {"PASS": 0, "FAIL": 1, "FEW": 2}
     rows.sort(key=lambda x: (order[x["verdict"]], -(x.get("avg_r") or -9)))
-    return {"market": label, "rows": rows, "ai": train_filter(pool), "span": span, "notes": note, "tested": len(rows),
+    return {"market": label, "rows": rows, "ai": train_filter(pool), "edges": edges.report(frames.get("5m"), pool, costs), "span": span, "notes": note, "tested": len(rows),
             "passed": sum(x["verdict"] == "PASS" for x in rows), "not_tested": [list(x) for x in S.NOT_TESTED]}
 
 

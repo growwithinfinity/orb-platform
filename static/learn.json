@@ -249,6 +249,36 @@
 "Six Apollo reels",
 "Failed breakout, floor sweep, bear trap, double top, hammer at the floor, gap and equal highs. None passed",
 "Setup Tester"
+],
+[
+"Reel: 5 EMA",
+"A candle that does not touch the 5 EMA is the alert. Failed our test",
+"Setup Tester"
+],
+[
+"Reel: 70% ORB",
+"First 15-minute range, wait for the retest. It won 42 to 43%, not 70%",
+"Setup Tester"
+],
+[
+"Reel: PB strategy",
+"Yesterday's high breaks, then a pullback to the 9 EMA. Good idea, but costs ate it",
+"Setup Tester"
+],
+[
+"Reel: do gaps fill?",
+"A small gap fills often mostly because it is near. Our Nifty numbers show a small extra pull",
+"Setup Tester: gap table"
+],
+[
+"Reels: algo roadmap (8)",
+"Costs first, no future data, dead companies, write down the conditions of every trade",
+"Setup Tester: cost and condition tables"
+],
+[
+"Medallion fund",
+"Many tiny patterns, strict luck check, low costs, small bets, one combined model",
+"Setup Tester: small patterns"
 ]
 ],
 "books": [

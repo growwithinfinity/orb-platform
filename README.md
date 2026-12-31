@@ -174,3 +174,18 @@ With ~500 tests about 25 pass by luck, so an idea only counts if it works on cle
 - 20-day breakout, buys and sells, on these prices: Nifty +0.08R (80 trades, newest part -0.45R), Bank Nifty +0.30R (87 trades, newest part -0.02R).
 - Size matters more than the signal: the same 80 Nifty trades ended at 1.05x with 1% risk (worst fall 18%) and 0.46x with 10% risk (worst fall 88%).
 - Tools: "How many should I buy?" (`tools.quantity`): 2% risk at most, position limit, loss on a 10% jump.
+
+## 1 January 2027: 19 algo reels and the Medallion fund
+- `engine/edges.py`, shown under the Setup Tester results: small time patterns (luck limit 1% divided by the number of patterns, both halves must pay
+  after costs), costs as a part of the risk, best conditions (chosen on old trades, checked on new ones), and gaps next to a line equally far away.
+- 3 new setups, 57 in all, 0 passed on Nifty Apr 2017-Dec 2026 and Bank Nifty Jan 2015-Apr 2026. After costs, R a trade (Nifty / Bank Nifty):
+  5 EMA -0.43 / -0.25; opening range retest -0.54 / -0.45 (won 43% / 42%, the reel says 70%); yesterday's high pullback -0.45 / -0.36 (before costs +0.12 / 0.00).
+- Costs decide: over 100,329 trades of all intraday setups, the result before costs was about zero at every stop size. With costs under 10% of the risk
+  the loss was 0.00 to -0.05R; at 20 to 40% it was about -0.27R; over 80% about -1.1R. "How many should I buy?" now warns above 20%.
+- Weekend pattern (buy Friday close in an up-trend, sell Monday open): real on index and futures prices (Nifty futures 2008, 2011, 2020-26: +0.17% before costs,
+  +0.09% after, newer half +0.02%). Too small alone.
+- Many-signal stock model, top 200 NSE stocks with dead companies, weights learned only from earlier years, 2011-Oct 2026, long and short:
+  19.6% a year (Sharpe 1.66) before costs, -14.4% after 0.06% a side. Trading slower: +2.9%, and -1.1% since 2020. Not built.
+- Pairs (top 200, 2008-26): +0.63% a pair trade after costs, t = 1.4. Tested for cointegration: +0.15%, t = 0.4. Not proof.
+- Stock Bot changes (order, 5 to 30 stocks, volatility size, delivery filter): none beat picking the same list in random order (15.3 to 19.5% a year). Rules unchanged.
+- Half Stock Bot, half gold (GOLDBEES), 2011-26: fall 18% instead of 32%, Sharpe 1.36 instead of 1.13. Mixing unrelated things was the only change that helped.
