@@ -262,6 +262,22 @@ def us_and_vix() -> dict:
     return out
 
 
+# ---------------- company score (World, Company and Maths PDF) ----------------
+SCORE = ("results", "management", "government", "trend", "safety")
+
+
+def company_score(body: dict) -> dict:
+    """Five checks, each -1, 0 or +1. Not tested by us: free data does not give the day a result was published."""
+    v = {k: int(body.get(k) or 0) for k in SCORE}
+    if any(x not in (-1, 0, 1) for x in v.values()):
+        raise ValueError("Each answer must be good, bad or not sure.")
+    t = sum(v.values())
+    s = 2 if t >= 3 else 1 if t >= 1 else 0 if t == 0 else -1 if t >= -2 else -2
+    say = ("Good support. Buying is allowed, but still wait for a price setup." if s > 0 else "Weak company points. Do not buy it now." if s < 0
+           else "No clear side. The company facts do not help here.")
+    return {"total": t, "score": s, "say": say}
+
+
 # ---------------- big reasons (your own idea, as checklists) ----------------
 REASONS = {
     "budget": ("Government budget", ["The amount is clearly higher than last year", "The money is really being spent", "The price has not already jumped a lot"]),

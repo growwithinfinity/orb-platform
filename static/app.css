@@ -244,3 +244,5 @@ svg.mini{width:120px;height:30px;display:block}
 #gNewsOut table{display:block;overflow-x:auto}
 #p-guard .grid>div,#p-guard .row>div{min-width:0;max-width:100%}#p-guard input{max-width:100%}
 #p-guard .banner{overflow-wrap:anywhere}
+
+.tight td,.tight th{white-space:normal;padding-left:4px;padding-right:4px;letter-spacing:0;font-family:inherit}

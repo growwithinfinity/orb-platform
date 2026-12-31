@@ -187,3 +187,17 @@ def run(get=fetch) -> tuple[dict, list[str]]:
            for k, q in st["open"].items() if (k, q["day"]) not in old_buys]
     out += [f"FAKE-MONEY Stock Bot sold {t['stock']} at {t['exit']}: {t['pct']:+.1f}% ({t['why']})." for t in st["trades"][old_sells:]]
     return view(st), out
+
+
+def mix(bot: dict, race: dict) -> dict | None:
+    """Half Stock Bot, half Nifty + gold + US (the race's first idea), both fake money, from the day the bot started. No yearly reset yet."""
+    split = next((r for r in race.get("racers", []) if r["id"] == "split"), None)
+    if not split or not bot.get("curve"):
+        return None
+    b, s = {x[0]: x[1] for x in bot["curve"]}, {x[0]: x[1] for x in split["curve"]}
+    first = s.get(bot["start"])
+    both = [d for d in b if d in s]
+    if not first or not both:
+        return None
+    d = both[-1]
+    return {"day": d, "days": len(both), "pct": round((.5 * b[d] / bot["capital"] + .5 * s[d] / first - 1) * 100, 2), "funds_pct": round((s[d] / first - 1) * 100, 2)}

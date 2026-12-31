@@ -199,6 +199,36 @@
 "Reel 9",
 "Trend pullback bot. Rules failed our test. The real-money bot is not added",
 "Setup Tester"
+],
+[
+"PDF: Trade Inn (67 videos)",
+"9 trade ideas, correct lot size sum, news rules. The lot size sum in the reel is upside down.",
+"5 ideas in Setup Tester, 7 tested on gold. All lost money after costs. His rule to stop after 2 losses: set your Guard daily limit to 2 times your risk per trade."
+],
+[
+"PDF: Stock Learners (24 videos)",
+"Traps at yesterday's high and low, second turn, gap plan, exits. The 'free ticket' sum is wrong: sell half only when profit equals your stop size.",
+"5 ideas in Setup Tester. None passed. Index and option gap needs saved option prices first."
+],
+[
+"PDF: Umar Punjabi (11 videos)",
+"London gold, when to stay out, 12 losing trades. 6 of the 12 were against the big trend.",
+"London gold tested: only 37 trades in 6 years, no profit. News block is in the Guard."
+],
+[
+"PDF: Sagar Sinha classes 1 to 3",
+"Order types, trade size, leverage. The 10-coin example is wrong: it loses Rs 5,000.",
+"Trade size tool. Gaps past the stop are counted in every test."
+],
+[
+"PDF: Liquidity and BNF",
+"Stop hunts, and buying shares that fell 20% under their 25-day average.",
+"Stop hunt was already in Setup Tester. BNF tested on all NSE companies: about 6% a year with a 45% fall. Failed."
+],
+[
+"PDF: World, Company and Maths",
+"World light, company score, trend filter, luck test, order walls.",
+"World light on the Guard page: it works as a danger sign. Company score on this page. 60/260 EMA filter made results worse. Luck check was already here."
 ]
 ],
 "books": [

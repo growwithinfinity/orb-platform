@@ -568,6 +568,214 @@ def x_sma5(b): return b.c > np.nan_to_num(pd.Series(b.c).rolling(5).mean().to_nu
 def x_mid(b): return b.c < np.nan_to_num(pd.Series(b.c).rolling(20).mean().to_numpy(), nan=-1e18)
 
 
+# ---------------- PDF setups, added 1 January 2027 ----------------
+def _use(b: Bars, a, z, bins=40):
+    """Time spent at each price of one day (the index has no volume). Returns price edges and counts."""
+    lo, hi = b.l[a:z].min(), b.h[a:z].max()
+    if hi <= lo:
+        return None
+    edge = np.linspace(lo, hi, bins + 1)
+    return edge, np.array([((b.l[a:z] < edge[k + 1]) & (b.h[a:z] > edge[k])).sum() for k in range(bins)], float)
+
+
+def _turn_up(b: Bars, i):
+    """Candle i is green and closes above the high of the candle before it."""
+    return b.c[i] > b.o[i] and b.c[i] > b.h[i - 1]
+
+
+def box_dip(b: Bars, minutes=30, r=2.0):
+    """Trade Inn 1. First close outside the opening box sets the side for the day. Buy after the first dip, stop under the box."""
+    out, sizes = [], []
+    for a, z in b.days():
+        f = a + int(np.searchsorted(b.mins[a:z], 555 + minutes))
+        if b.mins[a] != 555 or f == a or f >= z:
+            continue
+        hi, lo = b.h[a:f].max(), b.l[a:f].min()
+        wide = len(sizes) >= 10 and hi - lo > 2 * np.mean(sizes[-10:])
+        sizes.append(hi - lo)
+        i = next((j for j in range(f, z) if b.c[j] > hi or b.c[j] < lo), None)
+        if wide or i is None or b.c[i] < lo:
+            continue
+        dip = False
+        for j in range(i + 1, z):
+            if b.c[j] < lo:
+                break
+            if dip and b.c[j] > b.o[j]:
+                out.append((j, lo, ("R", r))); break
+            dip = dip or b.c[j] < b.o[j]
+    return out
+
+
+def ema_filters(b: Bars, fast=20, slow=50, adx_min=25.0, trend=200, stop=1.5):
+    """Trade Inn 2. 20/50 EMA cross + strong trend (ADX) + bigger trend. 200 EMA on 15 minutes is close to the 50 EMA on 1 hour."""
+    f, s, t = ema(b.c, fast), ema(b.c, slow), ema(b.c, trend)
+    ix = np.flatnonzero((f > s) & (np.r_[0, f[:-1]] <= np.r_[0, s[:-1]]) & (b.adx >= adx_min) & (b.c > t))
+    return [(int(i), b.c[i] - stop * b.atr[i], ("R", 2.0)) for i in ix if i > 2 * trend]
+
+
+def shape_pb(b: Bars, thin=0.30):
+    """Trade Inn 3. P day (busiest price in the top third): buy when price falls into the thin part below and comes back out.
+    b day (busiest price in the bottom third): buy when price breaks up through the thin part above."""
+    out, days = [], b.days()
+    for (pa, pz), (a, z) in zip(days, days[1:]):
+        u = _use(b, pa, pz)
+        if u is None:
+            continue
+        edge, use = u; n = len(use); m = int(np.flatnonzero(use == use.max()).mean().round()); poc = (edge[m] + edge[m + 1]) / 2
+        low = use < thin * use.max()
+        if m >= 2 * n / 3:
+            k = 0
+            while k < m and low[k]: k += 1
+            if not k:
+                continue
+            top = edge[k]
+            i = next((j for j in range(a + 1, z) if b.c[j - 1] <= top < b.c[j]), None)
+            if i is not None and b.l[a:i + 1].min() > edge[0] - b.atr[i]:
+                out.append((i, min(edge[0], b.l[a:i + 1].min()) - 0.1 * b.atr[i], poc))
+        elif m < n / 3:
+            k = n
+            while k > m + 1 and low[k - 1]: k -= 1
+            if k == n:
+                continue
+            i = next((j for j in range(a + 1, z) if b.c[j - 1] <= edge[n] < b.c[j]), None)
+            if i is not None:
+                out.append((i, edge[k] - 0.1 * b.atr[i], ("R", 2.0)))
+    return out
+
+
+def poc_bias(b: Bars, r=4.0, hour=60):
+    """Trade Inn 4. Price above yesterday's busiest price: buy only, when it comes back to the first hour's busiest price."""
+    out, days = [], b.days()
+    for (pa, pz), (a, z) in zip(days, days[1:]):
+        v = _value_area(b, pa, pz)
+        f = a + int(np.searchsorted(b.mins[a:z], 555 + hour))
+        if v is None or f - a < 3 or f >= z:
+            continue
+        w = _value_area(b, a, f)
+        if w is None:
+            continue
+        i = next((j for j in range(f, z) if b.c[j] > v[1] and b.l[j] <= w[1] < b.c[j]), None)
+        if i is not None:
+            out.append((i, w[0] - 0.1 * b.atr[i], ("R", r)))
+    return out
+
+
+def fib_yesterday(b: Bars, near=0.5, far=0.618, r=2.0):
+    """Trade Inn 6. In a rising market, yesterday's range: buy when price dips into the 0.5 to 0.618 zone and closes back out."""
+    out, days, t = [], b.days(), ema(b.c, 200)
+    for (pa, pz), (a, z) in zip(days, days[1:]):
+        hi, lo = b.h[pa:pz].max(), b.l[pa:pz].min()
+        top, bot = hi - near * (hi - lo), hi - far * (hi - lo)
+        if a < 400 or b.c[a - 1] <= t[a - 1]:
+            continue
+        i = next((j for j in range(a + 1, z) if b.l[a:j + 1].min() <= top and b.c[j] > top and b.c[j - 1] <= top), None)
+        if i is not None:
+            out.append((i, min(bot, b.l[a:i + 1].min()) - 0.1 * b.atr[i], ("R", r)))
+    return out
+
+
+def yday_trap(b: Bars, skip=0.2):
+    """Stock Learners 1. Price goes under yesterday's low, a green candle forms, the next candle passes its high: buy."""
+    out, prev = [], None
+    for a, z in b.days():
+        if prev is not None:
+            for i in range(a + 2, z):
+                g = i - 1
+                if b.l[g] < prev and b.c[g] > b.o[g] and b.h[i] > b.h[g]:
+                    goal = b.h[a:g].max()
+                    if b.c[i] - b.l[g] <= skip / 100 * abs(b.c[i]) and b.l[g] <= b.l[a:g].min():
+                        out.append((i, min(b.l[g], b.l[i]) - 0.02 * b.atr[i], goal))
+        prev = b.l[a:z].min()
+    return out
+
+
+def second_turn(b: Bars, level=True, wait=40, k=3):
+    """Stock Learners 2. Falling market reaches an old turning level. Ignore the first turn up, wait until its low breaks, buy the second."""
+    H, L = [int(x) for x in b.swing_highs(k)], [int(x) for x in b.flip().swing_highs(k)]
+    ev = sorted([(p + k, "H", p) for p in H] + [(p + k, "L", p) for p in L])
+    hs, ls, out, st, n, e = [], [], [], None, len(b), 0
+    for i in range(n):
+        while e < len(ev) and ev[e][0] <= i:
+            (hs if ev[e][1] == "H" else ls).append(ev[e][2]); e += 1
+        if len(hs) < 3 or len(ls) < 3:
+            continue
+        up = b.l[ls[-1]] > b.l[ls[-2]] and b.c[i] > b.h[hs[-1]] and hs[-1] > ls[-2]
+        if st is None:
+            if not (up and b.h[hs[-1]] < b.h[hs[-2]] and b.l[ls[-2]] < b.l[ls[-3]]):
+                continue
+            x = b.l[ls[-2]]
+            old = [q for q in ls[-200:-2] if abs(b.l[q] - x) <= 0.5 * b.atr[i] and b.h[q:q + 40].max() - b.l[q] >= 3 * b.atr[q]]
+            if not level or old:
+                st = {"low": b.l[ls[-1]], "at": i, "first": ls[-2], "trap": False}
+        else:
+            if i - st["at"] > wait:
+                st = None
+            elif not st["trap"]:
+                st["trap"] = b.l[i] < min(st["low"], b.l[st["first"]])
+            elif up and ls[-2] >= st["at"] - k:
+                tip = b.l[st["first"]:i + 1].min(); stop = tip - 0.1 * b.atr[i]
+                goals = [b.h[q] for q in hs[-30:] if b.h[q] >= b.c[i] + 2 * (b.c[i] - stop)]
+                if goals:
+                    out.append((i, stop, min(goals)))
+                st = None
+    return out
+
+
+def big_candle(b: Bars, near=0.30, far=0.50, n=20):
+    """Stock Learners 4. One candle before 10:00 covers the range of 20 candles. Buy the 30% to 50% dip when it turns up."""
+    out = []
+    top, bot = _roll(b.h, n, "max"), _roll(b.l, n, "min")
+    for a, z in b.days():
+        for i in range(a, z):
+            if b.mins[i] >= 600:
+                break
+            size = b.h[i] - b.l[i]
+            if i > n and b.c[i] > b.o[i] and size >= top[i] - bot[i]:
+                for j in range(i + 1, min(i + 25, z)):
+                    dip = (b.h[i:j + 1].max() - b.l[i + 1:j + 1].min()) / size
+                    if dip > far + .1:
+                        break
+                    if dip >= near and _turn_up(b, j):
+                        out.append((j, b.l[i + 1:j + 1].min() - 0.1 * b.atr[j], ("R", 3.0))); break
+                break
+    return out
+
+
+def gap_plan(b: Bars, small=0.15, big=0.60):
+    """Stock Learners 5. Small gap up: the old high above is the target. Buy the first dip that turns up."""
+    out, days = [], b.days()
+    highs = [b.h[a:z].max() for a, z in days]
+    for d in range(1, len(days)):
+        a, z = days[d]
+        gap = (b.o[a] - b.c[a - 1]) / abs(b.c[a - 1]) * 100
+        roof = [x for x in highs[max(0, d - 10):d] if x > b.o[a]]
+        if not small <= gap <= big or not roof:
+            continue
+        i = next((j for j in range(a + 2, z) if (b.c[a:j] < b.o[a:j]).any() and _turn_up(b, j)), None)
+        if i is not None and b.c[i] < min(roof):
+            out.append((i, b.l[a:i + 1].min() - 0.1 * b.atr[i], min(roof)))
+    return out
+
+
+def week_trap(b: Bars, n=20, r=2.0):
+    """Stock Learners 6. Price goes under last week's low, then the biggest green candle in 20 candles, then its high breaks: buy."""
+    week = np.asarray(b.ts.isocalendar().year * 100 + b.ts.isocalendar().week)
+    cut = np.r_[0, np.flatnonzero(np.diff(week)) + 1, len(b)]
+    out = []
+    body = b.c - b.o; most = _roll(abs(body), n, "max")
+    for w in range(1, len(cut) - 1):
+        low, tries = b.l[cut[w - 1]:cut[w]].min(), 0
+        a, z = cut[w], cut[w + 1]; seen = False
+        for i in range(a + 1, z):
+            seen = seen or b.l[i - 1] < low
+            g = i - 1
+            if seen and g > n and body[g] > 0 and body[g] >= most[g] and b.c[g] < low + 3 * b.atr[g] and b.h[i] > b.h[g] and b.day[i] == b.day[g]:
+                out.append((i, b.l[a:i + 1].min() - 0.1 * b.atr[i], ("R", r))); tries += 1; seen = False
+                if tries == 2:
+                    break
+    return out
+
+
 # key: (name, where it came from, candle size, function, early exit, two small changes for the "is it fragile?" test)
 SETUPS = {
     "box": ("First-hour box, as in the video", "Video 8", "5m",
@@ -601,6 +809,16 @@ SETUPS = {
     "hammer": ("Hammer / shooting star", "Video 3", "15m", hammer, None, ({"wick": 1.8}, {"wick": 2.5})),
     "soldiers": ("3 white soldiers / 3 black crows", "Video 3", "15m", soldiers, None, ({"body": 0.5}, {"body": 0.7})),
     "marubozu": ("Marubozu (full body candle)", "Video 3", "15m", marubozu, None, ({"body": 0.9}, {"body": 0.97})),
+    "boxdip": ("Opening box, buy the first dip", "Trade Inn 1", "15m", box_dip, None, ({"minutes": 15}, {"r": 2.5})),
+    "ema3": ("20/50 EMA cross with 3 filters", "Trade Inn 2", "15m", ema_filters, lambda b: x_ema(b, 20, 50), ({"adx_min": 20}, {"slow": 60})),
+    "pbshape": ("P and b day shapes", "Trade Inn 3", "15m", shape_pb, None, ({"thin": 0.25}, {"thin": 0.35})),
+    "pocbias": ("Yesterday's busiest price sets the side", "Trade Inn 4", "5m", poc_bias, None, ({"r": 3.0}, {"hour": 45})),
+    "fibday": ("Fib zone of yesterday, 0.5 to 0.618", "Trade Inn 6", "15m", fib_yesterday, None, ({"near": 0.45}, {"r": 2.5})),
+    "ydtrap": ("Yesterday's high and low trap", "Stock Learners 1", "5m", yday_trap, None, ({"skip": 0.15}, {"skip": 0.25})),
+    "turn2": ("Trap: trade the second turn", "Stock Learners 2", "15m", second_turn, None, ({"wait": 30}, {"wait": 50})),
+    "bigc": ("Very big morning candle", "Stock Learners 4", "5m", big_candle, None, ({"near": 0.25}, {"n": 15})),
+    "gapplan": ("Small gap plan", "Stock Learners 5", "15m", gap_plan, None, ({"small": 0.10}, {"big": 0.8})),
+    "wktrap": ("Trap at last week's high or low", "Stock Learners 6", "15m", week_trap, None, ({"n": 15}, {"r": 2.5})),
     "d_ema": ("9 and 21 EMA cross", "Books", "1d", d_ema, x_ema, ({"slow": 19}, {"slow": 23})),
     "d_break": ("20-day breakout", "Books", "1d", d_breakout, x_low10, ({"n": 15}, {"n": 25})),
     "d_pull": ("Pullback in a trend", "Books", "1d", d_pullback, x_ema21, ({"n": 18}, {"n": 25})),
@@ -617,5 +835,7 @@ NOT_TESTED = [
     ("Aggressive buyers, delta levels, iceberg orders, fair value zone", "They need every trade and order. Old candles do not have that."),
     ("GEX (option hedging)", "Old option chains are not free. The Order Flow page shows it live and saves it from now on."),
     ("Earnings trend, leading sector, mega trend", "They need company facts. Use the Big reasons list on the Tools page."),
-    ("25-day average dip (Kotegawa)", "It is for single stocks after a crash, not for Nifty."),
+    ("25-day average dip (Kotegawa, BNF)", "It is for single stocks. We tested it on all NSE companies 2006 to 2026: about 6% a year with a 45% fall. Failed."),
+    ("Index and option disagree, absorption, order walls", "They need saved option prices and order books. The Order Flow page saves them from now on."),
+    ("End of a long trend, purple line", "The videos do not give exact rules."),
 ]

@@ -96,6 +96,12 @@
       <div id="gState"></div>
     </section>
     <section class="card">
+      <h2>World light</h2>
+      <p class="hint">Looks for a sudden jump in India VIX or the dollar. After a jump, Nifty moved 26% to 45% more than normal the next day, in our test of 2009 to 2026. It does not say up or down.</p>
+      <div class="row"><button onclick="wGo()">Check the light</button></div>
+      <div id="wOut" style="margin-top:12px" aria-live="polite"></div>
+    </section>
+    <section class="card">
       <h2>Ask before you trade</h2>
       <div class="row">
         <div><label for="gEntry">Entry price</label><input id="gEntry" type="number" step="any" style="width:130px"></div>
@@ -139,6 +145,11 @@
         <button id="sRun" onclick="sGo()">Test all setups</button><span id="sMsg" class="hint" aria-live="polite"></span>
       </div>
       <div id="sOut" style="margin-top:14px"></div>
+    </section>
+    <section class="card">
+      <h2>Gold ideas from your PDFs</h2>
+      <p class="hint">Tested on 5-minute gold prices, 2020 to 2026 (January to June 2025 left out: the clock in that data was mixed up). Cost 0.02% on each side. 1R is the money risked on one trade. None passed.</p>
+      <div class="scroll" id="gTest"></div>
     </section>
   </div>
 
@@ -232,6 +243,18 @@
         <div><label for="kWon">Trades won</label><input id="kWon" type="number" style="width:120px"></div>
         <button onclick="tLuck()">Check</button>
       </div><div id="tLuckOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Company score</h2>
+      <p class="hint">Five checks for a stock you want to hold for weeks. It can stop a bad buy. It cannot start a trade. We could not test it on old results.</p>
+      <div class="row">
+        <div><label for="cs_results">Results</label><select id="cs_results"><option value="0">Not sure</option><option value="1">2 good quarters in a row</option><option value="-1">2 bad quarters in a row</option></select></div>
+        <div><label for="cs_management">Company target</label><select id="cs_management"><option value="0">Not sure</option><option value="1">Raised its target</option><option value="-1">Cut its target</option></select></div>
+        <div><label for="cs_government">Government</label><select id="cs_government"><option value="0">Not sure</option><option value="1">Budget, PLI or tax cut helps</option><option value="-1">Money cut or new tax</option></select></div>
+        <div><label for="cs_trend">Big trend</label><select id="cs_trend"><option value="0">Not sure</option><option value="1">Trend shows in real sales</option><option value="-1">Only talk, no sales</option></select></div>
+        <div><label for="cs_safety">Safety</label><select id="cs_safety"><option value="0">Not sure</option><option value="1">Low debt, real cash</option><option value="-1">High debt, or no cash</option></select></div>
+        <button onclick="cGo()">Show the score</button>
+      </div><div id="cOut" aria-live="polite"></div>
     </section>
     <section class="card">
       <h2>Fibonacci levels</h2>
@@ -379,6 +402,17 @@
         <li>Buy at the next open. Put one tenth of the money in each stock, 10 stocks at most.</li>
         <li>Sell at 14% loss or 28% profit. Nothing else.</li>
       </ul>
+    </section>
+    <section class="card">
+      <h2>Half and half</h2>
+      <p class="hint">Half the money in the Stock Bot, half in Nifty, gold and US funds. The calmer funds get more. Real fund prices, April 2011 to October 2026, costs counted, before tax.</p>
+      <div class="scroll"><table class="tight"><thead><tr><th>Money in</th><th>A year</th><th>Worst fall</th><th>Worst 1 year</th></tr></thead><tbody>
+        <tr><td><b>Half and half</b></td><td>17.6%</td><td>19%</td><td>-5%</td></tr>
+        <tr><td>Only Stock Bot</td><td>18.6%</td><td>24%</td><td>-14%</td></tr>
+        <tr><td>Only Nifty + gold + US</td><td>15.2%</td><td>22%</td><td>-5%</td></tr>
+        <tr><td>Only a Nifty fund</td><td>10.0%</td><td>38%</td><td>-33%</td></tr>
+      </tbody></table></div>
+      <p class="hint" style="margin-top:8px">These were very good years for US shares and gold. The next years can be weaker.</p>
     </section>
     <section class="card">
       <h2>What happened on old prices</h2>

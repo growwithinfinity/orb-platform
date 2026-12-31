@@ -157,3 +157,11 @@ Limits: end-of-day only (no intraday stop-losses), naked-short margin is an appr
 ## Every idea on every stock (new)
 Button "Test every idea on every stock": all 9 Lab ideas on ~56 big NSE stocks with delivery costs.
 With ~500 tests about 25 pass by luck, so an idea only counts if it works on clearly more stocks than luck explains.
+
+## 1 January 2027: six PDFs tested
+- 10 new setups (Trade Inn, Stock Learners) on Nifty 5 minutes 2017-26 and Bank Nifty 2021-26: 0 passed. 47 setups in all.
+- Gold (XAUUSD, 2020-26, clock corrected): 10 versions, 0 passed.
+- BNF bounce, all NSE companies with dead ones, weak market only: +1.2% a trade, but as 10 stocks 6.7% a year with a 45% fall. Not built.
+- 60/260 EMA on 3 time frames as a filter: made the average trade worse on Nifty.
+- World light (engine/world.py): works as a danger sign. Next-day range 1.26x after a 2x shock, 1.45x after 3x, both halves.
+- Half Stock Bot, half Nifty+gold+US (real fund NAVs, Apr 2011-Oct 2026): 17.6% a year, worst fall 19%, before tax.

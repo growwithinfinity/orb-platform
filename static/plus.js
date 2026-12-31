@@ -174,6 +174,19 @@ async function vGo() {
 }
 PLUS.auto = fGo;
 
+async function wGo() {
+  $("wOut").innerHTML = '<div class="loading">Checking...</div>';
+  try { const w = await api("/api/world"), k = {GREEN: "ok2", RED: "err"}[w.colour] || "warn";
+    $("wOut").innerHTML = box(k, `<b>${w.colour}.</b> ${esc(w.say)}`) + "<div class=\"scroll\">" + tblL(["*What", "Jump", "Last day", "Price", "*Used for the colour"], w.rows.map(r => `<tr><td class="l"><b>${esc(r.name)}</b></td><td>${r.times == null ? "-" : r.times + "x"}</td><td>${r.pct == null ? "-" : r.pct + "%"}</td><td>${r.last == null ? "-" : fmt(r.last)}</td><td class="l">${r.counts ? "Yes" : "No, only to show"}</td></tr>`)) + "</div>";
+  } catch (e) { $("wOut").innerHTML = ""; err(e); }
+}
+async function cGo() { try { const b = {}; ["results", "management", "government", "trend", "safety"].forEach(k => b[k] = +val("cs_" + k)); const r = await post("/api/tools/company", b); $("cOut").innerHTML = box(r.score > 0 ? "ok2" : "warn", `<b>${r.total > 0 ? "+" : ""}${r.total} of 5.</b> ${esc(r.say)}`); } catch (e) { err(e); } }
+
+const oldSetups = PLUS.setups;
+PLUS.setups = async () => { if (oldSetups) oldSetups();
+  if ($("gTest").innerHTML) return;
+  try { const t = await api("/static/tested.json"); $("gTest").innerHTML = tblL(["*Idea", "Average", "Won", "Trades", "*From"], t.gold.map(x => `<tr><td class="l"><b>${esc(x[0])}</b></td><td class="neg">${r2(x[5])}</td><td>${esc(x[4])}</td><td>${fmt(x[3])}</td><td class="l">${esc(x[1])}</td></tr>`)); } catch (e) { err(e); } };
+
 /* ---------- Stock Bot, fake money ---------- */
 const pc = x => x == null ? "-" : (x > 0 ? "+" : "") + x + "%";
 async function botGo() {
@@ -182,6 +195,7 @@ async function botGo() {
     if (!v.started) $("botOut").innerHTML = box("warn", "It starts after the next daily run, in the evening of a market day.");
     else $("botOut").innerHTML = box("warn", v.days < v.need ? `Too early to judge: ${v.days} of at least ${v.need} market days.` : `${v.days} market days done.`) + (v.note ? box("err", esc(v.note)) : "") +
       `<div class="grid" style="margin-top:12px">${metric("Fake money now", rs(v.money), cls(v.pct))}${metric("Result", pc(v.pct), cls(v.pct))}${metric("Average stock", pc(v.market_pct), cls(v.market_pct || 0))}${metric("Worst fall", v.fall + "%")}${metric("Finished trades", v.finished)}${metric("Won", v.finished ? v.won : "-")}</div>` +
+      (v.mix ? `<p class="hint" style="margin-top:10px"><b>Half bot, half Nifty + gold + US:</b> ${pc(v.mix.pct)} so far (${v.mix.days} ${v.mix.days === 1 ? "day" : "days"}).</p>` : "") +
       `<h3>Buys at the next open</h3>` + (v.queue.length ? `<p><b>${v.queue.map(esc).join(", ")}</b></p>` : `<p class="hint">${!v.good ? "None. The market is below its 200-day average, so the bot waits in cash." : v.room ? "None. No stock passed every rule." : "None. All 10 places are full."}</p>`) +
       (v.open.length ? "<h3>Holding now</h3><div class=\"scroll\">" + tblL(["*Stock", "Bought", "At", "Now", "Result", "Stop", "Target"], v.open.map(t => `<tr><td class="l"><b>${esc(t.stock)}</b></td><td>${t.bought}</td><td>${fmt(t.entry)}</td><td>${fmt(t.now)}</td><td class="${cls(t.pct)}">${pc(t.pct)}</td><td>${fmt(t.stop)}</td><td>${fmt(t.target)}</td></tr>`)) + "</div>" : "") +
       (v.trades.length ? "<h3>Finished</h3><div class=\"scroll\">" + tblL(["*Stock", "Bought", "At", "Sold", "At", "Result", "*Why"], v.trades.map(t => `<tr><td class="l"><b>${esc(t.stock)}</b></td><td>${t.bought}</td><td>${fmt(t.entry)}</td><td>${t.sold}</td><td>${fmt(t.exit)}</td><td class="${cls(t.pct)}">${pc(t.pct)}</td><td class="l">${esc(t.why)}</td></tr>`)) + "</div>" : "") +

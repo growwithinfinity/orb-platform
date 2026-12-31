@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist, world
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -393,7 +393,10 @@ def _cloud_file(name: str) -> dict | None:
 @app.get("/api/bot")
 def bot_state():
     """The one Stock Bot runs on GitHub every market day, so the website and both computers show the same trades."""
-    return stockbot.view({} if os.getenv("ORB_NO_CLOUD") else _cloud_file(stockbot.FILE) or {})
+    if os.getenv("ORB_NO_CLOUD"):
+        return stockbot.view({})
+    v = stockbot.view(_cloud_file(stockbot.FILE) or {})
+    return {**v, "mix": stockbot.mix(_cloud_file(stockbot.FILE) or {}, _cloud_file("race.json") or {})}
 
 
 def _cloud_race() -> dict | None:
@@ -769,6 +772,19 @@ def _bad(fn, *a, **k):
 @app.get("/api/guard")
 def guard_get():
     return guard.view()
+
+
+@app.get("/api/world")
+def world_light():
+    try:
+        return world.view(guard.view()["news"])
+    except Exception as e:
+        raise HTTPException(502, f"Could not get the prices for the light: {e}")
+
+
+@app.post("/api/tools/company")
+def company(body: dict = Body(default={})):
+    return _bad(tools.company_score, body)
 
 
 @app.post("/api/guard/settings")
