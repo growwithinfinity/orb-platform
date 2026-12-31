@@ -168,6 +168,29 @@ def trade_size(risk_rs, entry, stop, lot, max_lots=5) -> dict:
             "say": f"Trade {lots} lot(s)." if lots else f"Skip this trade. One lot risks Rs {gap * lot:,.0f}, which is too big for you."}
 
 
+def quantity(capital, risk_pct, entry, stop, lot=1, max_times=1.0) -> dict:
+    """Van Tharp and Elder: the loss you allow decides the quantity. Never above 2% of your money, and a limit on borrowed size (1929 lesson)."""
+    cap, pct, entry, stop, lot, times = _pos("Trading money", capital), _pos("Risk", risk_pct), _pos("Entry", entry), _pos("Stop", stop), int(_pos("Lot size", lot)), _pos("Biggest position", max_times)
+    if pct > 2:
+        raise ValueError("Risk at most 2% of your money on one trade.")
+    if lot < 1:
+        raise ValueError("Lot size must be 1 or more.")
+    gap, allow = abs(entry - stop), cap * pct / 100
+    if not gap:
+        raise ValueError("Entry and stop cannot be the same.")
+    by_risk, by_size = math.floor(allow / (gap * lot) + 1e-9) * lot, math.floor(cap * times / (entry * lot) + 1e-9) * lot
+    qty = min(by_risk, by_size)
+    out = {"qty": qty, "allow": round(allow, 2), "loss": round(qty * gap, 2), "used": round(qty * entry, 2), "times": round(qty * entry / cap, 2),
+           "after10": round((1 - (1 - pct / 100) ** 10) * 100, 1), "jump10": round(qty * entry * .10, 2), "limited": by_size < by_risk}
+    if not by_risk:
+        out["say"] = f"Skip this trade. The smallest size loses Rs {gap * lot:,.0f} at the stop, but you allow only Rs {allow:,.0f}."
+    elif not by_size:
+        out["say"] = f"Skip this trade. The smallest size is worth Rs {entry * lot:,.0f}, which is over your position limit."
+    else:
+        out["say"] = f"Trade {qty:,} at most."
+    return out
+
+
 def day_range(close, vix, open_=None) -> dict:
     """Guide PDF, video 1: last close x India VIX / 1600 = the points Nifty may close away from its open.
     Checked on 1,205 days (Aug 2021 to Jun 2026): closed inside on 85.0%, but touched a line on 27% of days."""

@@ -877,6 +877,11 @@ def tools_size(body: dict = Body(default={})):
     return _bad(lambda: tools.trade_size(body["risk"], body["entry"], body["stop"], body["lot"], body.get("max_lots") or 5))
 
 
+@app.post("/api/tools/quantity")
+def tools_quantity(body: dict = Body(default={})):
+    return _bad(lambda: tools.quantity(body["capital"], body["risk_pct"], body["entry"], body["stop"], body.get("lot") or 1, body.get("times") or 1))
+
+
 @app.post("/api/tools/luck")
 def tools_luck(body: dict = Body(default={})):
     return _bad(lambda: tools.luck_line(body["reward"], body["trades"], body["won"]))

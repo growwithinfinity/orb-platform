@@ -165,3 +165,12 @@ With ~500 tests about 25 pass by luck, so an idea only counts if it works on cle
 - 60/260 EMA on 3 time frames as a filter: made the average trade worse on Nifty.
 - World light (engine/world.py): works as a danger sign. Next-day range 1.26x after a 2x shock, 1.45x after 3x, both halves.
 - Half Stock Bot, half Nifty+gold+US (real fund NAVs, Apr 2011-Oct 2026): 17.6% a year, worst fall 19%, before tax.
+
+## 1 January 2027: liquidity sweep, six Apollo reels, quantity rule
+- 7 new setups, 54 in all. Prices: Nifty Apr 2017-Dec 2026 and Bank Nifty Jan 2015-Apr 2026, 1-minute candles from public GitHub files. 0 passed.
+- On 15 minutes, after costs, R a trade (Nifty / Bank Nifty): sweep + new high + higher low -0.10 / -0.09 (832 / 1,033 trades); floor sweep -0.83 / -0.50;
+  failed breakout -0.31 / -0.23; bear trap -0.53 / -0.46; double top, hammer at the floor and gap sweep had 2 to 30 trades. 5 minutes was worse.
+- Failed breakout on 60 minutes, held overnight: +0.23R over 108 trades, but t = 0.9, first half -0.02R, and without the best 3 trades about zero. Not proof.
+- 20-day breakout, buys and sells, on these prices: Nifty +0.08R (80 trades, newest part -0.45R), Bank Nifty +0.30R (87 trades, newest part -0.02R).
+- Size matters more than the signal: the same 80 Nifty trades ended at 1.05x with 1% risk (worst fall 18%) and 0.46x with 10% risk (worst fall 88%).
+- Tools: "How many should I buy?" (`tools.quantity`): 2% risk at most, position limit, loss on a 10% jump.

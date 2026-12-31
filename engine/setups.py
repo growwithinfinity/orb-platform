@@ -776,6 +776,176 @@ def week_trap(b: Bars, n=20, r=2.0):
     return out
 
 
+# ---------------- reel setups, added 1 January 2027: liquidity sweep (Amit Das) and six Apollo reels ----------------
+def _ranges(b: Bars, tol=0.5, look=80, tall=3.0, k=3):
+    """A range: two confirmed lows at almost the same price with a clear top between them.
+    Returns (candle from which it is known, first low, second low, floor, roof)."""
+    out, lows = [], b.flip().swing_highs(k)
+    for x in range(1, len(lows)):
+        q = int(lows[x])
+        for p in lows[max(0, x - 6):x][::-1]:
+            p = int(p)
+            if q - p > look:
+                break
+            a, floor = b.atr[q], min(b.l[p], b.l[q])
+            roof = b.h[p:q + 1].max()
+            if abs(b.l[p] - b.l[q]) <= tol * a and roof - floor >= tall * a and b.c[p:q + 1].min() >= floor and p > 60:
+                out.append((q + k, p, q, floor, roof)); break
+    return out
+
+
+def _risen(b: Bars, p, floor, back=60, by=3.0):
+    """Price climbed into the range: the low of the 60 candles before it is clearly under its floor."""
+    return b.l[max(0, p - back):p].min() <= floor - by * b.atr[p]
+
+
+def _room(b: Bars, i, stop, goal, need=2.0):
+    return goal - b.c[i] >= need * (b.c[i] - stop) > 0
+
+
+def sweep_shift(b: Bars, wait=30, k=3):
+    """Amit Das. Wick under the last swing low, close back above it, close above the last swing high, then a higher low that turns up."""
+    out, lows, highs, x, y, i, n = [], b.flip().swing_highs(k), b.swing_highs(k), 0, 0, 60, len(b)
+    while i < n:
+        while x < len(lows) and lows[x] + k <= i: x += 1
+        while y < len(highs) and highs[y] + k <= i: y += 1
+        if not x or not y or not b.l[i] < b.l[lows[x - 1]] < b.c[i]:
+            i += 1; continue
+        tip, top, broke, red, end = b.l[i], b.h[highs[y - 1]], False, False, i + 1
+        for j in range(i + 1, min(i + 1 + wait, n)):
+            end = j + 1
+            if b.c[j] < tip:                                        # breakdown: no trade
+                break
+            if not broke:
+                broke = b.c[j] > top
+            elif red and _turn_up(b, j) and b.l[j - 1] > tip:
+                out.append((j, tip - 0.1 * b.atr[j], ("R", 2.0))); break
+            else:
+                red = red or b.c[j] < b.o[j]
+        i = end
+    return out
+
+
+def range_sweep(b: Bars, tol=0.5, wait=60, need=2.0):
+    """Apollo, pick your entry. In a rising market, never buy the middle: buy when a wick goes under the floor and closes back inside."""
+    out = []
+    for at, p, q, floor, roof in _ranges(b, tol):
+        if not _risen(b, p, floor):
+            continue
+        for i in range(at, min(at + wait, len(b))):
+            if b.c[i] < floor or b.c[i] > roof:
+                break
+            if b.l[i] < floor:
+                stop = b.l[i] - 0.1 * b.atr[i]
+                if _room(b, i, stop, roof, need):
+                    out.append((i, stop, roof))
+                break
+    return out
+
+
+def _fall_and_back(b: Bars, at, floor, wait, back):
+    """First close under the floor, then the first close back above it: (break, back, lowest price) or None."""
+    n = len(b)
+    f = next((i for i in range(at, min(at + wait, n)) if b.c[i] < floor), None)
+    if f is None:
+        return None
+    r = next((i for i in range(f + 1, min(f + 1 + back, n)) if b.c[i] > floor), None)
+    return None if r is None else (f, r, b.l[f:r + 1].min())
+
+
+def failed_break(b: Bars, tol=0.5, back=10, need=2.0):
+    """Apollo, long or short 1, upside down. Rising market, price closes under the floor and then closes back above it: buy at once."""
+    out = []
+    for at, p, q, floor, roof in _ranges(b, tol):
+        t = _fall_and_back(b, at, floor, 60, back) if _risen(b, p, floor) else None
+        if t and _room(b, t[1], t[2] - 0.1 * b.atr[t[1]], roof, need):
+            out.append((t[1], t[2] - 0.1 * b.atr[t[1]], roof))
+    return out
+
+
+def bear_trap(b: Bars, tol=0.5, back=10, wait=20, need=2.0):
+    """Apollo, bear trap. Close under the floor, close back above it, then a come-back to the floor that holds: buy."""
+    out = []
+    for at, p, q, floor, roof in _ranges(b, tol):
+        t = _fall_and_back(b, at, floor, 60, back)
+        if not t:
+            continue
+        for j in range(t[1] + 1, min(t[1] + 1 + wait, len(b))):
+            if b.c[j] < floor or b.c[j] > roof:
+                break
+            if b.l[j] <= floor + 0.2 * b.atr[j] and b.c[j] > b.o[j]:
+                stop = t[2] - 0.1 * b.atr[j]
+                if _room(b, j, stop, roof, need):
+                    out.append((j, stop, roof))
+                break
+    return out
+
+
+def double_retest(b: Bars, tol=0.5, wait=40, need=2.0):
+    """Apollo, long or short 2, upside down. Two equal lows, close above the top between them, come back to it, rejection: buy."""
+    out, n = [], len(b)
+    for at, p, q, floor, neck in _ranges(b, tol):
+        go = None
+        for i in range(q + 1, min(at + wait, n)):
+            if b.c[i] < floor:
+                break
+            if b.c[i] > neck:
+                go = i; break
+        if go is None:
+            continue
+        for j in range(max(go + 1, at), min(go + 1 + wait, n)):
+            if b.c[j] < neck:
+                break
+            if b.l[j] <= neck and b.c[j] > b.o[j]:
+                stop, goal = b.l[j] - 0.1 * b.atr[j], b.h[go:j].max()
+                if _room(b, j, stop, goal, need):
+                    out.append((j, stop, goal))
+                break
+    return out
+
+
+def hammer_floor(b: Bars, tol=0.5, wick=2.0, wait=60, need=2.0):
+    """Apollo, same hammer. A hammer counts only when it sweeps the floor of a range and the next candle closes above its high."""
+    out, n = [], len(b)
+    for at, p, q, floor, roof in _ranges(b, tol):
+        for i in range(at, min(at + wait, n - 1)):
+            if b.c[i] < floor or b.c[i] > roof:
+                break
+            if b.l[i] < floor:
+                body, stop = abs(b.c[i] - b.o[i]), b.l[i] - 0.1 * b.atr[i]
+                shape = body > 0 and min(b.o[i], b.c[i]) - b.l[i] >= wick * body and b.h[i] - max(b.o[i], b.c[i]) < body
+                if shape and b.c[i + 1] > b.h[i] and _room(b, i + 1, stop, roof, need):
+                    out.append((i + 1, stop, roof))
+                break
+    return out
+
+
+def gap_sweep(b: Bars, tol=0.5, min_gap=0.5, wait=60, need=2.0):
+    """Apollo, where would you short this, upside down. Roof broken with a price gap, two equal lows inside the gap,
+    then one candle sweeps both lows down to the old roof and closes back above them: buy."""
+    out, f, n = [], b.flip(), len(b)
+    lows = f.swing_highs(3)
+    for at, p, q, fl, _ in _ranges(f, tol):                         # the same range finder on the upside-down chart
+        roof = -fl
+        g = next((i for i in range(at, min(at + wait, n)) if b.c[i] > roof), None)
+        if g is None or g + 1 >= n or not b.l[g + 1] - b.h[g - 1] >= min_gap * b.atr[g]:
+            continue
+        top, inside = b.l[g + 1], []
+        for i in range(g + 2, min(g + 2 + wait, n)):
+            if b.c[i] < roof:
+                break
+            inside = [int(x) for x in lows[(lows > g + 1) & (lows + 3 <= i)] if roof - 0.2 * b.atr[i] <= b.l[x] <= top]
+            if len(inside) < 2 or abs(b.l[inside[-1]] - b.l[inside[-2]]) > tol * b.atr[i]:
+                continue
+            both = min(b.l[inside[-1]], b.l[inside[-2]])
+            if b.l[i] < both < b.c[i] and b.l[i] <= roof + 0.3 * b.atr[i]:
+                stop, goal = b.l[i] - 0.1 * b.atr[i], b.h[g:i].max()
+                if _room(b, i, stop, goal, need):
+                    out.append((i, stop, goal))
+                break
+    return out
+
+
 # key: (name, where it came from, candle size, function, early exit, two small changes for the "is it fragile?" test)
 SETUPS = {
     "box": ("First-hour box, as in the video", "Video 8", "5m",
@@ -819,6 +989,13 @@ SETUPS = {
     "bigc": ("Very big morning candle", "Stock Learners 4", "5m", big_candle, None, ({"near": 0.25}, {"n": 15})),
     "gapplan": ("Small gap plan", "Stock Learners 5", "15m", gap_plan, None, ({"small": 0.10}, {"big": 0.8})),
     "wktrap": ("Trap at last week's high or low", "Stock Learners 6", "15m", week_trap, None, ({"n": 15}, {"r": 2.5})),
+    "swshift": ("Liquidity sweep, then a new high and a higher low", "Reel: Amit Das", "15m", sweep_shift, None, ({"wait": 20}, {"wait": 40})),
+    "rsweep": ("Range floor sweep in a rising market", "Apollo reel 2", "15m", range_sweep, None, ({"tol": 0.4}, {"tol": 0.7})),
+    "failbrk": ("Failed breakout, trade back into the range", "Apollo reel 1", "15m", failed_break, None, ({"tol": 0.4}, {"tol": 0.7})),
+    "btrap": ("Bear trap: break, back, retest", "Apollo reel 3", "15m", bear_trap, None, ({"tol": 0.4}, {"tol": 0.7})),
+    "dtop": ("Double top or bottom, neckline retest", "Apollo reel 4", "15m", double_retest, None, ({"tol": 0.4}, {"tol": 0.7})),
+    "hamfloor": ("Hammer that sweeps the range floor", "Apollo reel 5", "15m", hammer_floor, None, ({"tol": 0.4}, {"tol": 0.7})),
+    "gapsweep": ("Gap, two equal lows, sweep into the old level", "Apollo reel 6", "15m", gap_sweep, None, ({"tol": 0.4}, {"tol": 0.7})),
     "d_ema": ("9 and 21 EMA cross", "Books", "1d", d_ema, x_ema, ({"slow": 19}, {"slow": 23})),
     "d_break": ("20-day breakout", "Books", "1d", d_breakout, x_low10, ({"n": 15}, {"n": 25})),
     "d_pull": ("Pullback in a trend", "Books", "1d", d_pullback, x_ema21, ({"n": 18}, {"n": 25})),

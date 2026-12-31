@@ -229,6 +229,26 @@
 "PDF: World, Company and Maths",
 "World light, company score, trend filter, luck test, order walls.",
 "World light on the Guard page: it works as a danger sign. Company score on this page. 60/260 EMA filter made results worse. Luck check was already here."
+],
+[
+"PDF: KalmanFinance (32 reels)",
+"How a test can fool you: peeking, costs, many tries, dead companies. Also option decay and expected daily move.",
+"Luck check, costs and next-candle entry were already here. The reels give no ready strategy."
+],
+[
+"PDF: Book lessons (12 reels)",
+"Van Tharp and Elder: the loss decides the quantity. Simons: stop a failing system. Soros: add only to winners. 1929: limit borrowed money.",
+"Tools: How many should I buy? The stop switch is in the Autopilot (15% fall)."
+],
+[
+"Reel: Amit Das",
+"A liquidity sweep is not enough. Wait for a new high and a higher low. Failed our test",
+"Setup Tester"
+],
+[
+"Six Apollo reels",
+"Failed breakout, floor sweep, bear trap, double top, hammer at the floor, gap and equal highs. None passed",
+"Setup Tester"
 ]
 ],
 "books": [
