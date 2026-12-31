@@ -1,7 +1,7 @@
 /* Page routing, theme, animations (hero candles, market-flow canvas, heatmap), market pages. No external libraries. */
 (function () {
 const g = id => document.getElementById(id);
-const TITLES = {guard:"Guard", setups:"Setup Tester", tools:"Tools & Learn", flow:"Order Flow", lab: "Strategy Lab", home:"Home", data:"Data & Strategy", market:"Market scanner", tm:"Time Machine", trade:"Paper & Risk", auto:"Autopilot", ob:"Order Blocks", journal:"Journal", alerts:"Alerts & Live"};
+const TITLES = {guard:"Guard", setups:"Setup Tester", tools:"Tools & Learn", flow:"Order Flow", bot:"Stock Bot", lab: "Strategy Lab", home:"Home", data:"Data & Strategy", market:"Market scanner", tm:"Time Machine", trade:"Paper & Risk", auto:"Autopilot", ob:"Order Blocks", journal:"Journal", alerts:"Alerts & Live"};
 let SCAN = null;
 
 /* ---------- toast ---------- */
@@ -209,6 +209,7 @@ function labSpark(a, b) {
   const P = v => v.map((y, i) => (i ? "L" : "M") + (i * W / Math.max(v.length - 1, 1)).toFixed(1) + " " + (H - 4 - (y - mn) * (H - 8) / sp).toFixed(1)).join(" ");
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="60">${b ? `<path d="${P(b)}" fill="none" stroke="#8a97a9" stroke-width="1.3" stroke-dasharray="3"/>` : ""}<path d="${P(a)}" fill="none" stroke="#19E58C" stroke-width="2"/></svg>`;
 }
+window.labSpark = labSpark;
 function showLab(r, which) {
   const el = g("labOut");
   if (!r || !r.rows) { el.innerHTML = ""; return; }

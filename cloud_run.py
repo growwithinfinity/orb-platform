@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 os.environ.setdefault("ORB_DATA_DIR", "cloud_state")
 
-from engine import alerts, autopilot, daily, follow, lab, race, storage   # noqa: E402
+from engine import alerts, autopilot, daily, follow, lab, race, stockbot, storage   # noqa: E402
 
 
 def main() -> int:
@@ -58,6 +58,14 @@ def main() -> int:
             out.append(f"FAKE-MONEY volume breakout test: {vv['say']} Running now: {vv['running']}. Profit so far Rs {vv['profit']:,.0f}.")
     except Exception as e:
         print("Volume breakout test skipped today:", e)
+    try:                                                    # Stock Bot: strong stocks at a one-year high, fake money
+        bv, msgs = stockbot.run(); out += msgs
+        line = f"Stock Bot: fake money {bv['pct']:+.2f}% after {bv['days']} days, {len(bv['open'])} stocks held, next buys: {', '.join(bv['queue']) or 'none'}."
+        print(line, bv["stocks"], "stocks read.", bv["note"])
+        if today.weekday() == 4 and st.get("last_summary") != str(today.date()):
+            out.append("FAKE-MONEY " + line)
+    except Exception as e:
+        print("Stock Bot skipped today:", e)
     if today.weekday() == 4 and st.get("last_summary") != str(today.date()):         # Friday heartbeat so you know it is alive
         for s in st["strategies"]:
             out.append(f"Weekly paper summary: {s['market']} {s['strategy']} {s.get('return_pct', 0)}% vs just holding "

@@ -174,6 +174,31 @@ async function vGo() {
 }
 PLUS.auto = fGo;
 
+/* ---------- Stock Bot, fake money ---------- */
+const pc = x => x == null ? "-" : (x > 0 ? "+" : "") + x + "%";
+async function botGo() {
+  $("botOut").innerHTML = '<div class="loading">Loading...</div>';
+  try { const v = await api("/api/bot");
+    if (!v.started) $("botOut").innerHTML = box("warn", "It starts after the next daily run, in the evening of a market day.");
+    else $("botOut").innerHTML = box("warn", v.days < v.need ? `Too early to judge: ${v.days} of at least ${v.need} market days.` : `${v.days} market days done.`) + (v.note ? box("err", esc(v.note)) : "") +
+      `<div class="grid" style="margin-top:12px">${metric("Fake money now", rs(v.money), cls(v.pct))}${metric("Result", pc(v.pct), cls(v.pct))}${metric("Average stock", pc(v.market_pct), cls(v.market_pct || 0))}${metric("Worst fall", v.fall + "%")}${metric("Finished trades", v.finished)}${metric("Won", v.finished ? v.won : "-")}</div>` +
+      `<h3>Buys at the next open</h3>` + (v.queue.length ? `<p><b>${v.queue.map(esc).join(", ")}</b></p>` : `<p class="hint">${!v.good ? "None. The market is below its 200-day average, so the bot waits in cash." : v.room ? "None. No stock passed every rule." : "None. All 10 places are full."}</p>`) +
+      (v.open.length ? "<h3>Holding now</h3><div class=\"scroll\">" + tblL(["*Stock", "Bought", "At", "Now", "Result", "Stop", "Target"], v.open.map(t => `<tr><td class="l"><b>${esc(t.stock)}</b></td><td>${t.bought}</td><td>${fmt(t.entry)}</td><td>${fmt(t.now)}</td><td class="${cls(t.pct)}">${pc(t.pct)}</td><td>${fmt(t.stop)}</td><td>${fmt(t.target)}</td></tr>`)) + "</div>" : "") +
+      (v.trades.length ? "<h3>Finished</h3><div class=\"scroll\">" + tblL(["*Stock", "Bought", "At", "Sold", "At", "Result", "*Why"], v.trades.map(t => `<tr><td class="l"><b>${esc(t.stock)}</b></td><td>${t.bought}</td><td>${fmt(t.entry)}</td><td>${t.sold}</td><td>${fmt(t.exit)}</td><td class="${cls(t.pct)}">${pc(t.pct)}</td><td class="l">${esc(t.why)}</td></tr>`)) + "</div>" : "") +
+      `<p class="hint" style="margin-top:8px">Prices up to ${v.last}. ${v.stocks} stocks read. Started ${v.start}. Costs of 0.25% on each side are counted.</p>`;
+  } catch (e) { $("botOut").innerHTML = ""; err(e); }
+}
+async function botOld() {
+  try { const r = await api("/static/stockbot.json"), lose = r.years.filter(y => y[1] < 0).length, beat = r.years.filter(y => y[1] > y[2]).length;
+    $("botOld").innerHTML = `<p class="hint">Every NSE company from ${r.from.slice(0, 4)} to ${r.to.slice(0, 7)}, including companies that later failed. Costs are counted.</p>
+      <div class="grid" style="margin-top:12px">${metric("Profit a year", r.bot[0] + "%", "pos")}${metric("After 20% tax", r.tax[0] + "%", "pos")}${metric("Average stock", r.market[0] + "%")}${metric("Worst fall", r.bot[1] + "%", "neg")}${metric("Average stock fell", r.market[1] + "%", "neg")}${metric("Trades won", r.win + "%")}</div>
+      <p style="margin:14px 0 4px">Growth of ₹1 before tax: bot (green), average stock (dashed)</p>${labSpark(r.curve, r.market_curve)}` +
+      box("warn", "<b>It is not proven yet.</b> It lost money in 2025 and in 2026 up to October. It did better than the average stock in only " + beat + " of " + r.years.length + " years. A large part of its advantage came from staying in cash during big falls. It passed 6 of our 7 checks, but not the strict luck check as we first wrote it.") +
+      `<h3>Year by year</h3><div class="scroll" style="max-height:420px">` + tbl(["Year", "Bot", "Average stock"], [...r.years].reverse().map(y => `<tr><td>${y[0]}</td><td class="${cls(y[1])}">${pc(y[1])}</td><td class="${cls(y[2])}">${pc(y[2])}</td></tr>`)) + `</div><p class="hint" style="margin-top:8px">Lost money in ${lose} of ${r.years.length} years.</p>`;
+  } catch (e) { err(e); }
+}
+PLUS.bot = () => { botGo(); if (!$("botOld").innerHTML) botOld(); };
+
 /* hosted copy: show Log out, and check every 5 minutes, while this page is open, that saving still works */
 const meCheck = () => api("/api/me").then(m => { $("outForm").hidden = !m.login; if (m.save_error) toast("Your changes are not being saved right now. Do not close this page. It keeps trying.", "err"); return m; });
 meCheck().then(m => { if (m.login) setInterval(() => meCheck().catch(() => {}), 300000); }).catch(() => {});

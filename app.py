@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -372,6 +372,28 @@ def follow_stocks():
 
 
 CLOUD = {"at": 0.0, "race": None}
+
+
+def _cloud_file(name: str) -> dict | None:
+    """A result file written by the daily run on GitHub (public, no keys). Looked up at most every 10 minutes."""
+    import time
+    at, data = CLOUD.get(name, (0.0, None))
+    if time.time() - at > 600:
+        try:
+            import httpx
+            r = httpx.get(f"https://raw.githubusercontent.com/growwithinfinity/orb-platform/main/cloud_state/{name}", timeout=10)
+            r.raise_for_status()
+            data = r.json()
+        except Exception:
+            pass
+        CLOUD[name] = (time.time(), data)
+    return data
+
+
+@app.get("/api/bot")
+def bot_state():
+    """The one Stock Bot runs on GitHub every market day, so the website and both computers show the same trades."""
+    return stockbot.view({} if os.getenv("ORB_NO_CLOUD") else _cloud_file(stockbot.FILE) or {})
 
 
 def _cloud_race() -> dict | None:

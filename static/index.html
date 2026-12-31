@@ -15,6 +15,7 @@
   <div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#04140d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 6-8"/><path d="M15 6h6v6"/></svg></div><div>ORB Platform<small>Opening-range trading lab</small></div></div>
   <nav class="nav" id="nav">
     <button class="nv on" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="t">Home</span></button>
+    <button class="nv" data-go="bot"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg><span class="t">Stock Bot</span></button>
     <button class="nv" data-go="guard"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M12 8v5M12 16h.01"/></svg><span class="t">Guard</span></button>
     <button class="nv" data-go="setups"><svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-8M19 19V7"/><path d="M3 21h18"/></svg><span class="t">Setup Tester</span></button>
     <button class="nv" data-go="tools"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H6a2 2 0 01-2-2zM20 5h-7v14h5a2 2 0 002-2z"/></svg><span class="t">Tools &amp; Learn</span></button>
@@ -358,6 +359,30 @@
       <p style="margin:0 0 10px;color:var(--mute)">The lab tries many ideas on real history. An idea passes only if it makes money in most unseen periods AND beats simply holding. Most ideas fail. That is the lab doing its job.</p>
       <div class="row"><button onclick="runLab('index')">Test index strategies (Nifty, Bank Nifty)</button><button class="alt" onclick="runLab('stocks')">Test stock momentum (55 stocks)</button><button class="alt" onclick="runLab('stock_families')">Test every idea on every stock</button><button class="alt" onclick="runLab('options')">Test Nifty option strategies (real NSE prices)</button></div>
       <div id="labOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-bot">
+    <section class="card">
+      <h2>Stock Bot <span class="badge up">PAPER MONEY ONLY</span></h2>
+      <p class="hint">Buys strong company shares at a new one-year high and holds them for weeks. It is the best idea we have tested so far. It now runs on fake money with new prices every market day. It cannot place real orders.</p>
+      <div class="row"><button onclick="botGo()">Refresh</button></div>
+      <div id="botOut" style="margin-top:14px" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Its rules</h2>
+      <ul class="hint" style="margin:0;padding-left:20px;line-height:1.7">
+        <li>Look at the 500 most traded NSE companies. Buy only when the whole group is above its 200-day average.</li>
+        <li>The stock is among the 50 strongest of the last 6 and 12 months.</li>
+        <li>It closes at a new one-year high, with 1.5 times its normal trading.</li>
+        <li>Its price is above its 50-day average, but not more than 15% above. The 50-day average is above the 200-day average. RSI is 60 to 80.</li>
+        <li>Buy at the next open. Put one tenth of the money in each stock, 10 stocks at most.</li>
+        <li>Sell at 14% loss or 28% profit. Nothing else.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>What happened on old prices</h2>
+      <div id="botOld"></div>
     </section>
   </div>
 
