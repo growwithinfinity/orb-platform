@@ -1,6 +1,8 @@
 """Web server:  uvicorn app:app --reload   ->  http://127.0.0.1:8000"""
 from __future__ import annotations
 
+import re
+import hashlib
 import os
 from pathlib import Path
 
@@ -43,6 +45,8 @@ async def _door(request: Request, call_next):
         r.headers.update({"X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"})
         if not path.startswith("/static/"):
             r.headers["Cache-Control"] = "no-store"
+    if path.startswith("/static/"):
+        r.headers["Cache-Control"] = "no-cache"              # always ask the server if the file changed
     return r
 
 
@@ -181,9 +185,20 @@ def _data_info() -> dict:
             "synthetic": STATE["source"].startswith("synthetic")}
 
 
+def _version() -> str:
+    """Changes when any page file changes, so a browser never mixes a new page with old saved code."""
+    h = hashlib.sha256()
+    for f in sorted(STATIC.glob("*.*")):
+        if f.suffix in (".js", ".css", ".json"):
+            h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
 @app.get("/")
 def index():
-    return FileResponse(STATIC / "index.html")
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    html = re.sub(r'(/static/[\w.-]+\.(?:js|css))"', rf'\1?v={_version()}"', html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

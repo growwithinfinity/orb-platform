@@ -30,3 +30,18 @@ def test_footprint_hints():
     assert any("absorption at the bottom" in s for s in h) and any("Price went up, but sellers" in s for s in h)
     y = [t(p, 5, "B") for p in (100, 101, 102, 103, 104)]
     assert O.hints(O.footprint(y), y) == []
+
+
+def test_browser_never_mixes_old_code_with_a_new_page(monkeypatch):
+    import re
+    from fastapi.testclient import TestClient
+    import app as A
+    for k in ("ORB_PASSWORD", "ORB_REQUIRE_LOGIN", "RENDER"):
+        monkeypatch.delenv(k, raising=False)
+    c = TestClient(A.app); links = re.findall(r'"(/static/[^"]+)"', c.get("/").text)
+    assert len(links) >= 4 and all("?v=" in x for x in links)
+    for x in links:
+        r = c.get(x)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    pages = set(re.findall(r'data-go="(\w+)"', c.get("/").text))
+    assert pages <= set(re.findall(r"(\w+):\s*\"", re.search(r"const TITLES = \{(.*?)\};", (A.STATIC / "fx.js").read_text()).group(1)))
