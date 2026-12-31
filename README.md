@@ -83,6 +83,15 @@ against +0.23% (18% chance of luck), and about zero in 2025-26. Not passed. The 
 - Value band and Bollinger + RSI (5 minutes, `setups.py`): both FAILED on Nifty 2017-2026, Bank Nifty 2021-2026 and 24 stocks 2021-2026.
   After costs, value band lost 0.46R, 0.34R and 0.30R a trade; Bollinger + RSI lost 0.95R, 0.73R and 0.74R.
 
+## Order Flow page and guide videos 4 to 17 (new)
+- Setup Tester has 9 more setups (35 in all). None passed on Nifty 2017-26, Bank Nifty 2021-26 or 24 stocks 2021-26: AMD (2 versions), 2.6 formula,
+  15-minute range with filters, 3-sign retest, auction area (2 versions), back to the day's average, trend line. Before costs almost all were near zero.
+- `engine/orderflow.py`: footprint and delta from a trades file, delta levels, possible iceberg rule, empty book, slippage, GEX from the Upstox option chain.
+  The live part was tested with fixed examples only, not yet against live Upstox. GEX and book are saved every 5 minutes in data/flow_DATE.json
+  while the software is awake. Iceberg and live footprint need a feed with every order or trade, which is not connected.
+- Guard: no new trades around big news (15 minutes each side to start). Union Budget 2027 is marked expected, not announced.
+- Tools: luck line, Hurst, price with volume.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place

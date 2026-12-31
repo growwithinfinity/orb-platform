@@ -89,6 +89,71 @@
 "Guide video 3",
 "Bollinger Bands + RSI. Failed our test",
 "Setup Tester"
+],
+[
+"Guide videos 4 and 6",
+"AMD: quiet box, fake move, real move. Failed our test",
+"Setup Tester"
+],
+[
+"Guide video 5",
+"The 2.6 formula. Failed our test",
+"Setup Tester"
+],
+[
+"Guide video 7",
+"Hurst: is it really trending? Nifty is close to random",
+"Tools: Read the chart"
+],
+[
+"Guide video 8",
+"Price and volume together",
+"Tools: Read the chart"
+],
+[
+"Guide video 9",
+"15-minute range with filters. Failed our test",
+"Setup Tester"
+],
+[
+"Guide video 10",
+"3 signs of a good retest. Lost money, few trades on Nifty",
+"Setup Tester"
+],
+[
+"Guide video 11",
+"Luck or real skill?",
+"Tools: Luck or skill"
+],
+[
+"Guide video 12",
+"Iceberg orders. Needs every order, which we do not have",
+"Waiting for data"
+],
+[
+"Guide video 13",
+"GEX: option hedging levels. Not tested yet",
+"Order Flow"
+],
+[
+"Guide video 14",
+"How a candle moves, slippage, footprint",
+"Order Flow"
+],
+[
+"Guide video 15",
+"Tier list. Auction, average price and trend line rules: failed our test",
+"Setup Tester"
+],
+[
+"Guide video 16",
+"Why news candles are big",
+"Guard: News block, and Order Flow"
+],
+[
+"Guide video 17",
+"Delta levels. Needs a file with every trade",
+"Order Flow"
 ]
 ],
 "books": [

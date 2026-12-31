@@ -18,6 +18,7 @@
     <button class="nv" data-go="guard"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M12 8v5M12 16h.01"/></svg><span class="t">Guard</span></button>
     <button class="nv" data-go="setups"><svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-8M19 19V7"/><path d="M3 21h18"/></svg><span class="t">Setup Tester</span></button>
     <button class="nv" data-go="tools"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H6a2 2 0 01-2-2zM20 5h-7v14h5a2 2 0 002-2z"/></svg><span class="t">Tools &amp; Learn</span></button>
+    <button class="nv" data-go="flow"><svg viewBox="0 0 24 24"><path d="M12 4v16M12 7H5M12 12h7M12 17H8M12 7h4"/></svg><span class="t">Order Flow</span></button>
     <button class="nv" data-go="data"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="t">Data &amp; Strategy</span></button>
     <button class="nv" data-go="market"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 12l6-4"/><circle cx="12" cy="12" r="1.5"/></svg><span class="t">Market scanner</span></button>
     <button class="nv" data-go="lab"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3"/></svg><span class="t">Strategy Lab</span></button>
@@ -115,6 +116,15 @@
       <div class="row" style="margin-top:14px"><button onclick="gSave()">Save limits</button></div>
       <div id="gPend"></div>
     </section>
+    <section class="card">
+      <h2>News block</h2>
+      <p class="hint">Around big news, waiting orders disappear and price can jump past your stop loss. The Guard blocks new trades then. You choose the minutes above. Add news here, such as CPI or election results.</p>
+      <div class="row">
+        <div><label for="nName">News</label><input id="nName" maxlength="60" style="width:200px"></div>
+        <div><label for="nAt">Date and time (India)</label><input id="nAt" type="datetime-local"></div>
+        <button onclick="gNews()">Add news</button>
+      </div><div id="gNewsOut" style="margin-top:12px"></div>
+    </section>
     <section class="card"><h2>Today and before</h2><div class="scroll" id="gLog"></div></section>
   </div>
 
@@ -128,6 +138,28 @@
         <button id="sRun" onclick="sGo()">Test all setups</button><span id="sMsg" class="hint" aria-live="polite"></span>
       </div>
       <div id="sOut" style="margin-top:14px"></div>
+    </section>
+  </div>
+
+  <!-- ===================== ORDER FLOW ===================== -->
+  <div class="page" id="p-flow">
+    <section class="card">
+      <h2>Live: GEX and order book</h2>
+      <p class="hint">GEX guesses where big option players may slow the price down or speed it up. The order book shows how many people are waiting now in the nearest call option. It needs your Upstox token and an open market. This is a guess, not a signal, and it is not tested yet. It is saved every 5 minutes while the site is awake, so we can test it later.</p>
+      <div class="row">
+        <div><label for="oMarket">Market</label><select id="oMarket"><option value="NIFTY">Nifty</option><option value="BANKNIFTY">Bank Nifty</option></select></div>
+        <div><label for="oWant">Quantity I want to buy</label><input id="oWant" type="number" value="65" style="width:130px"></div>
+        <button onclick="oLive()">Show now</button>
+      </div><div id="oLiveOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Footprint and delta</h2>
+      <p class="hint">Shows who was in a hurry at each price: buyers or sellers. It needs a CSV file with every trade: price and qty, and also time, bid and ask if you have them. Normal candles cannot make this.</p>
+      <div class="row">
+        <div><label for="fpFile">Trades file (CSV)</label><input id="fpFile" type="file" accept=".csv,text/csv"></div>
+        <div><label for="fpZone">Zone size in points (empty = automatic)</label><input id="fpZone" type="number" step="any" min="0" style="width:150px"></div>
+        <button onclick="oFoot()">Make footprint</button>
+      </div><div id="oFootOut" aria-live="polite"></div>
     </section>
   </div>
 
@@ -172,6 +204,16 @@
         <div><label for="zLot">Lot size (check on NSE)</label><input id="zLot" type="number" value="65" style="width:150px"></div>
         <button onclick="tSize()">Work it out</button>
       </div><div id="tSizeOut"></div>
+    </section>
+    <section class="card">
+      <h2>Luck or skill?</h2>
+      <p class="hint">Checks if your win rate is better than luck. Use your last 100 trades or more.</p>
+      <div class="row">
+        <div><label for="kRew">Average reward for each ₹1 risked</label><input id="kRew" type="number" step="any" value="2" style="width:150px"></div>
+        <div><label for="kN">Number of trades</label><input id="kN" type="number" value="100" style="width:120px"></div>
+        <div><label for="kWon">Trades won</label><input id="kWon" type="number" style="width:120px"></div>
+        <button onclick="tLuck()">Check</button>
+      </div><div id="tLuckOut" aria-live="polite"></div>
     </section>
     <section class="card">
       <h2>Fibonacci levels</h2>

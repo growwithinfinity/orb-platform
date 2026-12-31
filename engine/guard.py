@@ -16,8 +16,12 @@ FILE = "guard.json"
 IST = ZoneInfo("Asia/Kolkata")
 OPEN, CLOSE = time(9, 15), time(15, 30)
 DEFAULTS = {"max_trades": 2, "daily_loss": 1000.0, "risk_per_trade": 500.0, "cooldown_min": 15,
-            "last_entry": "14:30", "close_by": "15:15", "weekly_loss": 3000.0, "cost_per_trade": 50.0}
+            "last_entry": "14:30", "close_by": "15:15", "weekly_loss": 3000.0, "cost_per_trade": 50.0,
+            "news_before": 15, "news_after": 15}
 LOWER_IS_STRICTER = {"max_trades", "daily_loss", "risk_per_trade", "weekly_loss", "last_entry", "close_by"}
+# Known big days. A date marked "expected" is not announced yet: check it. More can be added on the Guard page.
+NEWS = [{"id": "budget27", "at": "2027-02-01T11:00", "name": "Union Budget (expected date)", "fixed": True},
+        {"id": "rbi0227", "at": "2027-02-05T10:00", "name": "RBI policy", "fixed": True}]
 CALM = ("Take a breath. You made this rule when you were calm. "
         "The market will be here tomorrow.")
 
@@ -36,9 +40,9 @@ def _clean(key: str, v):
     v = float(v)
     if v != v or v in (float("inf"), float("-inf")):
         raise ValueError(f"{key} must be a normal number")
-    if v < 0 or (v == 0 and key not in ("cooldown_min", "cost_per_trade")):
+    if v < 0 or (v == 0 and key not in ("cooldown_min", "cost_per_trade", "news_before", "news_after")):
         raise ValueError(f"{key} must be more than zero")
-    if key in ("max_trades", "cooldown_min"):
+    if key in ("max_trades", "cooldown_min", "news_before", "news_after"):
         if v != int(v):
             raise ValueError(f"{key} must be a whole number")
         return int(v)
@@ -60,7 +64,8 @@ def is_stricter(key: str, old, new) -> bool:
 class Guard:
     """Pure logic. The clock is always passed in, so paper replay and live use share the same code."""
 
-    def __init__(self, settings: dict | None = None, state: dict | None = None):
+    def __init__(self, settings: dict | None = None, state: dict | None = None, news: list | None = None):
+        self.news = NEWS + (news or [])
         self.s = {**DEFAULTS, **(settings or {})}
         self.st = {"day": None, "week": None, "trades": 0, "pnl": 0.0, "week_pnl": 0.0, "open_pnl": 0.0,
                    "last_loss": None, "locked": False, "why": "", "open": 0, **(state or {})}
@@ -88,6 +93,14 @@ class Guard:
         week = self.s["weekly_loss"] + self.st["week_pnl"] + self.st["open_pnl"]
         return max(0.0, min(day, week))
 
+    def news_now(self, ts: datetime) -> dict | None:
+        """The news event whose quiet time covers this moment."""
+        for e in self.news:
+            gap = (datetime.fromisoformat(e["at"]).replace(tzinfo=ts.tzinfo) - ts).total_seconds() / 60
+            if -self.s["news_after"] <= gap <= self.s["news_before"] and (self.s["news_after"] or self.s["news_before"]):
+                return e
+        return None
+
     def check(self, ts: datetime, risk: float | None, cost: float | None = None, data_ok: bool = True) -> list[str]:
         """Reasons to block a NEW trade. An empty list means yes."""
         self.roll(ts)
@@ -110,6 +123,9 @@ class Guard:
                 why.append(f"break after a loss: wait {max(1, round(s['cooldown_min'] - gone))} more minutes")
         if ts.time() >= _hm(s["last_entry"]):
             why.append(f"no new trade after {s['last_entry']}")
+        e = self.news_now(ts)
+        if e:
+            why.append(f"news time: {e['name']} at {e['at'][11:16]}. Orders are thin and prices can jump")
         if not data_ok:
             why.append("price data is old or missing")
         return why
@@ -155,7 +171,7 @@ def now() -> datetime:
 
 
 def _read(ts: datetime) -> dict:
-    d = {"settings": None, "pending": {}, "state": None, "log": [], **storage.load(FILE, {})}
+    d = {"settings": None, "pending": {}, "state": None, "log": [], "news": [], **storage.load(FILE, {})}
     due = {k: p for k, p in d["pending"].items() if ts.date().isoformat() >= p["from"]}
     for k, p in due.items():
         d["settings"][k] = p["value"]
@@ -166,7 +182,7 @@ def _read(ts: datetime) -> dict:
 def load(ts: datetime | None = None) -> tuple[Guard, dict]:
     ts = ts or now()
     d = _read(ts)
-    g = Guard(d["settings"], d["state"])
+    g = Guard(d["settings"], d["state"], d["news"])
     g.roll(ts)
     return g, d
 
@@ -179,8 +195,10 @@ def _save(g: Guard, d: dict) -> None:
 
 
 def view(ts: datetime | None = None) -> dict:
+    ts = ts or now()
     g, d = load(ts)
-    return {**g.status(), "settings": g.s, "pending": d["pending"], "log": d["log"][-15:][::-1],
+    soon = sorted((e for e in g.news if e["at"][:10] >= ts.date().isoformat()), key=lambda e: e["at"])
+    return {**g.status(), "news": soon[:20], "news_now": g.news_now(ts), "settings": g.s, "pending": d["pending"], "log": d["log"][-15:][::-1],
             "first_time": d["settings"] is None}
 
 
@@ -233,4 +251,34 @@ def close_trade(pnl: float, ts: datetime | None = None) -> dict:
     g.exit(ts, pnl)
     d["log"].append({"ts": ts.isoformat(timespec="seconds"), "what": "trade closed", "rs": round(pnl, 2)})
     _save(g, d)
+    return view(ts)
+
+
+def add_news(name: str, at: str, ts: datetime | None = None) -> dict:
+    ts = ts or now()
+    name = str(name).strip()[:60]
+    when = datetime.fromisoformat(str(at)).replace(tzinfo=None)
+    if not name:
+        raise ValueError("write the name of the news")
+    if when.date() < ts.date():
+        raise ValueError("this date is already over")
+    g, d = load(ts)
+    d["news"] = [e for e in d["news"] if e["at"][:10] >= ts.date().isoformat()]
+    if len(d["news"]) >= 100:
+        raise ValueError("the list is full")
+    d["news"].append({"id": f"n{int(ts.timestamp() * 1000)}", "at": when.isoformat(timespec="minutes"), "name": name})
+    _save(g, d)
+    return view(ts)
+
+
+def remove_news(key: str, ts: datetime | None = None) -> dict:
+    """Not on the day itself: that would be a looser limit in the middle of the day."""
+    ts = ts or now()
+    g, d = load(ts)
+    e = next((x for x in d["news"] if x["id"] == key), None)
+    if e is None:
+        raise ValueError("this one cannot be removed")
+    if e["at"][:10] == ts.date().isoformat():
+        raise ValueError("today's news cannot be removed today")
+    d["news"].remove(e); _save(g, d)
     return view(ts)

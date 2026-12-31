@@ -55,8 +55,48 @@ def read_chart(df: pd.DataFrame) -> dict:
             "ema_say": "up" if e9 > e21 else "down", "ema9": round(e9, 2), "ema21": round(e21, 2),
             "adx": round(float(adx), 1), "day_type": "TRENDING" if adx > 25 else "SIDEWAYS" if adx < 20 else "UNCLEAR",
             "use": "pullback setups" if adx > 25 else "roof and floor setups" if adx < 20 else "wait",
-            "support": near(sup), "resistance": near(res), "trend_line": tl, "candle_size": round(a, 2),
+            "support": near(sup), "resistance": near(res), "trend_line": tl, "candle_size": round(a, 2), "hurst": hurst(b.c), "price_volume": price_volume(df),
             "yesterday": None if y is None else [round(b.h[y[0]:y[1]].max(), 2), round(b.l[y[0]:y[1]].min(), 2)]}
+
+
+def hurst(close, seed: int = 1) -> dict | None:
+    """Guide video 7, on returns. Above 0.5 = moves tend to continue, below = tend to turn back.
+    The same returns in random order show how far from 0.5 pure luck can be."""
+    r = np.diff(np.log(np.asarray(close, float)))
+    r = r[np.isfinite(r)]
+    if len(r) < 300 or r.std() == 0:
+        return None
+    lags = np.array([2, 4, 8, 16, 32])
+    def h(x):
+        c = np.cumsum(x - x.mean())
+        return np.polyfit(np.log(lags), [np.log((c[k:] - c[:-k]).std()) for k in lags], 1)[0]
+    g = np.random.default_rng(seed); luck = [h(g.permutation(r)) for _ in range(200)]
+    lo, hi, v = *np.quantile(luck, [.025, .975]), h(r)
+    say = "moves tended to continue" if v > hi else "moves tended to turn back" if v < lo else "close to random"
+    return {"h": round(float(v), 2), "low": round(float(lo), 2), "high": round(float(hi), 2), "say": say}
+
+
+def price_volume(df: pd.DataFrame, n: int = 10) -> str | None:
+    """Guide video 8: price and volume of the last n candles against the n before."""
+    if "volume" not in df or len(df) < 2 * n or not df["volume"].iloc[-2 * n:].sum() > 0:
+        return None
+    c, v = df["close"].to_numpy(float), df["volume"].to_numpy(float)
+    up, more = c[-1] > c[-n - 1], v[-n:].mean() > v[-2 * n:-n].mean()
+    return {(1, 1): "price up, volume up: many people are in the rise", (1, 0): "price up, volume down: the rise may be weak",
+            (0, 1): "price down, volume up: selling is strong", (0, 0): "price down, volume down: selling may be getting weak"}[(int(up), int(more))]
+
+
+def luck_line(reward, trades, won) -> dict:
+    """Guide video 11. Win rate needed so that luck alone reaches it only about 2 times in 100."""
+    reward, n, won = _pos("Reward", reward), int(_pos("Number of trades", trades)), int(float(won))
+    if not 0 <= won <= n:
+        raise ValueError("Won trades must be between 0 and the number of trades.")
+    even = 1 / (reward + 1)
+    line = even + 2 * math.sqrt(even * (1 - even) / n)
+    mine = won / n
+    say = ("Too few trades. Use at least 100." if n < 100 else "Better than luck so far. Costs are not counted, so you need a little more." if mine > line else
+           "This can still be only luck." if mine > even else "Below break-even. It loses money.")
+    return {"break_even": round(even * 100, 1), "line": round(min(line, 1) * 100, 1), "mine": round(mine * 100, 1), "say": say}
 
 
 def fibonacci(low, high, after="rise") -> dict:

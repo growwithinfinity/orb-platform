@@ -261,6 +261,158 @@ def bollinger_rsi(b: Bars, n=20, k=2.0, low=30.0):
     return [(i, b.l[i] - 0.1 * b.atr[i], mid[i] + k * sd[i]) for i in np.flatnonzero(hit & ~np.r_[False, hit[:-1]]) if i > 60]
 
 
+def _day_mean(b: Bars):
+    """The day's average price so far (typical price; an index has no volume) and its spread."""
+    tp, mean, sd = (b.h + b.l + b.c) / 3, np.empty(len(b)), np.empty(len(b))
+    for a, z in b.days():
+        k = np.arange(1, z - a + 1); m = np.cumsum(tp[a:z]) / k
+        mean[a:z], sd[a:z] = m, np.sqrt(np.maximum(np.cumsum((tp[a:z] - tp[a]) ** 2) / k - (m - tp[a]) ** 2, 0))
+    return mean, sd
+
+
+def amd(b: Bars, box=12, tight=4.0, second=False):
+    """Videos 4 and 6. Quiet box, fake move under it, strong move out of the top. second=True waits for the come-back."""
+    out, hi, lo = [], _roll(b.h, box, "max"), _roll(b.l, box, "min")
+    i, n = box + 14, len(b)
+    while i < n:
+        a = b.atr[i - 1]
+        if not (hi[i] - lo[i] < tight * a and b.l[i] < lo[i] - 0.1 * a and b.day[i] == b.day[i - box]):
+            i += 1; continue
+        top, bot, end = hi[i], lo[i], i + 1
+        back = next((j for j in range(i, min(i + 7, n)) if b.c[j] > bot), None)
+        if back is not None:
+            go = next((j for j in range(back, min(back + 13, n)) if b.c[j] > top and b.green(j)), None)
+            dip = b.l[i:(go or back) + 1].min(); end = (go or back) + 1
+            if go is not None and not second:
+                out.append((go, dip - 0.1 * a, ("R", 2.0)))
+            elif go is not None:
+                peak = b.h[go]
+                for j in range(go + 1, min(go + 25, n)):
+                    if b.c[j] < dip:
+                        break
+                    if b.l[j] <= (peak + dip) / 2 and b.c[j] > b.o[j]:
+                        out.append((j, dip - 0.1 * a, peak)); end = j + 1; break
+                    peak = max(peak, b.h[j])
+        i = end
+    return out
+
+
+def divide_26(b: Bars, by=2.6, big=6.0, wait=75):
+    """Video 5, upside down: a big rise from L to H marks a buy zone at L - (H - L) / 2.6."""
+    out, tops = [], b.swing_highs()
+    for p in tops:
+        q = max(0, p - 40); q += int(b.l[q:p + 1].argmin())
+        size = b.h[p] - b.l[q]
+        if q == p or b.h[p] < b.h[q:p + 1].max() or size < big * b.atr[p]:
+            continue
+        zone = b.l[q] - size / by
+        for i in range(p + 3, min(p + 3 + wait, len(b))):
+            if b.h[i] > b.h[p] or b.c[i] < zone - 0.5 * b.atr[i]:
+                break
+            if b.l[i] <= zone < b.c[i] and b.c[i] > b.o[i]:
+                out.append((i, zone - 0.5 * b.atr[i], ("R", 2.0))); break
+    return out
+
+
+def orb_filters(b: Bars, minutes=15, market=None):
+    """Video 9. First-15-minute breakout with the day's average price and the 9 EMA on its side."""
+    out, (mean, _), e = [], _day_mean(b), ema(b.c, 9)
+    for a, z in b.days():
+        f = a + int(np.searchsorted(b.mins[a:z], 555 + minutes))
+        if b.mins[a] != 555 or f == a:
+            continue
+        hi = b.h[a:f].max()
+        i = next((j for j in range(f, z) if b.c[j] > hi), None)
+        if i is not None and b.c[i] > mean[i] and e[i] > e[i - 1] and mean[i] > mean[i - 1] and (market is None or market[i]):
+            out.append((i, b.l[i], None))
+    return out
+
+
+def good_retest(b: Bars, away=2.0, wait=30):
+    """Video 10. Full close above the level, fast away, slow back, then a rejection candle at the level."""
+    out, tops, x, busy = [], b.swing_highs(), 0, -1
+    for i in range(20, len(b) - 1):
+        while x < len(tops) and tops[x] + 3 < i:
+            x += 1
+        if not x or i <= busy:
+            continue
+        level = b.h[tops[x - 1]]
+        if not (b.c[i - 1] <= level < b.c[i] and b.green(i, 0.5)):
+            continue
+        for j in range(i + 1, min(i + 1 + wait, len(b))):
+            if b.c[j] < level:
+                busy = j; break
+            if b.l[j] <= level + 0.1 * b.atr[j]:
+                busy = j
+                pk = i + int(b.h[i:j].argmax()); up, dn = pk - i + 1, j - pk
+                size = b.h - b.l
+                if (up <= 6 and b.h[pk] - level >= away * b.atr[i - 1] and dn > up and size[pk + 1:j + 1].mean() < size[i:pk + 1].mean()
+                        and min(b.o[j], b.c[j]) - b.l[j] >= abs(b.c[j] - b.o[j])):
+                    out.append((j, b.l[j] - 0.1 * b.atr[j], ("R", 2.0)))
+                break
+    return out
+
+
+def _value_area(b: Bars, a, z, share=0.70, bins=40):
+    """Price zone where the day spent 70% of its time: (bottom, middle, top)."""
+    lo, hi = b.l[a:z].min(), b.h[a:z].max()
+    if hi <= lo:
+        return None
+    edge = np.linspace(lo, hi, bins + 1)
+    use = np.array([((b.l[a:z] < edge[k + 1]) & (b.h[a:z] > edge[k])).sum() for k in range(bins)], float)
+    i = j = int(np.flatnonzero(use == use.max()).mean().round()); mid = i
+    while use[i:j + 1].sum() < share * use.sum():
+        left, right = use[i - 1] if i else -1, use[j + 1] if j < bins - 1 else -1
+        if left > right: i -= 1
+        elif right > left: j += 1
+        else: i, j = max(i - 1, 0), min(j + 1, bins - 1)
+    return edge[i], (edge[mid] + edge[mid + 1]) / 2, edge[j + 1]
+
+
+def value_area(b: Bars, kind="out", share=0.70):
+    """Video 15, auction idea. out: price stays above yesterday's area. in: price falls under it and comes back."""
+    out, days = [], b.days()
+    for (pa, pz), (a, z) in zip(days, days[1:]):
+        v = _value_area(b, pa, pz, share)
+        if v is None:
+            continue
+        bot, mid, top = v
+        f = a + int(np.searchsorted(b.mins[a:z], 570))
+        for i in range(max(f, a + 1), z):
+            if kind == "out" and b.c[i - 1] > top and b.c[i] > top:
+                out.append((i, top - 0.5 * b.atr[i], ("R", 2.0))); break
+            if kind == "in" and b.c[i - 1] < bot < b.c[i] < mid:
+                out.append((i, b.l[a:i + 1].min() - 0.1 * b.atr[i], mid)); break
+    return out
+
+
+def mean_return(b: Bars, k=2.0):
+    """Video 15, VWAP reversion: far under the day's average price, first green candle, target the average."""
+    mean, sd = _day_mean(b)
+    hit = (b.l < mean - k * sd) & (b.c > b.o) & (b.mins >= 585) & (b.c < mean)
+    return [(i, b.l[i - 2:i + 1].min() - 0.1 * b.atr[i], mean[i]) for i in np.flatnonzero(hit & ~np.r_[False, hit[:-1]]) if i > 20]
+
+
+def trend_line(b: Bars, wait=60):
+    """Video 15. Line through the last two rising lows; price touches it a third time and closes green above it."""
+    out, lows, x = [], b.flip().swing_highs(), 0
+    done = -1
+    for i in range(30, len(b)):
+        while x < len(lows) and lows[x] + 3 < i:
+            x += 1
+        if x < 2 or x == done:
+            continue
+        p, q = lows[x - 2], lows[x - 1]
+        if b.l[q] <= b.l[p] or i - q > wait:
+            continue
+        line = b.l[q] + (b.l[q] - b.l[p]) / (q - p) * (i - q)
+        if b.c[i] < line:
+            done = x
+        elif b.l[i] <= line and b.c[i] > b.o[i]:
+            out.append((i, line - 0.5 * b.atr[i], ("R", 2.0))); done = x
+    return out
+
+
 def opening_range(b: Bars, minutes=15):
     """Book: opening range breakout (Crabel). Stop on the other side, out at the end of the day. No volume check."""
     out = []
@@ -397,6 +549,16 @@ SETUPS = {
     "orb": ("Opening range, first 15 minutes", "Books", "5m", opening_range, None, ({"minutes": 30}, {"minutes": 20})),
     "vband": ("Value band, break and come back", "Guide video 2", "5m", value_band, None, ({"wait": 8}, {"wait": 18})),
     "bbrsi": ("Bollinger Bands + RSI", "Guide video 3", "5m", bollinger_rsi, None, ({"k": 1.8}, {"k": 2.2})),
+    "amd": ("AMD: quiet box, fake move, real move", "Guide videos 4 and 6", "5m", amd, None, ({"box": 10}, {"box": 15})),
+    "amd2": ("AMD, second chance", "Guide video 4", "5m", lambda b, box=12: amd(b, box, 4.0, True), None, ({"box": 10}, {"box": 15})),
+    "div26": ("The 2.6 formula", "Guide video 5", "15m", divide_26, None, ({"by": 2.4}, {"by": 2.8})),
+    "orb9": ("15-minute range with average price and 9 EMA", "Guide video 9", "5m", orb_filters, None, ({"minutes": 10}, {"minutes": 20})),
+    "retest3": ("Retest with 3 good signs", "Guide video 10", "5m", good_retest, None, ({"away": 1.7}, {"away": 2.3})),
+    "va_out": ("Auction: stays outside yesterday's area", "Guide video 15", "5m", value_area, None, ({"share": 0.68}, {"share": 0.75})),
+    "va_in": ("Auction: comes back into yesterday's area", "Guide video 15", "5m",
+              lambda b, share=0.70: value_area(b, "in", share), None, ({"share": 0.68}, {"share": 0.75})),
+    "vwapr": ("Back to the day's average price", "Guide video 15", "5m", mean_return, None, ({"k": 1.8}, {"k": 2.2})),
+    "tline": ("Trend line, third touch", "Guide video 15", "15m", trend_line, None, ({"wait": 45}, {"wait": 80})),
     "ema827": ("8 EMA and 27 EMA cross", "Video 1", "15m", ema_two_line, x_video1, ({"fast": 9, "slow": 21}, {"slow": 30})),
     "hammer": ("Hammer / shooting star", "Video 3", "15m", hammer, None, ({"wick": 1.8}, {"wick": 2.5})),
     "soldiers": ("3 white soldiers / 3 black crows", "Video 3", "15m", soldiers, None, ({"body": 0.5}, {"body": 0.7})),
@@ -414,7 +576,8 @@ SETUPS = {
 }
 NOT_TESTED = [
     ("Volume breakout", "Nifty index candles have no volume."),
-    ("Aggressive buyers, hidden buyer, fair value zone", "They need trade-by-trade (footprint) data, which is not free."),
+    ("Aggressive buyers, delta levels, iceberg orders, fair value zone", "They need every trade and order. Old candles do not have that."),
+    ("GEX (option hedging)", "Old option chains are not free. The Order Flow page shows it live and saves it from now on."),
     ("Earnings trend, leading sector, mega trend", "They need company facts. Use the Big reasons list on the Tools page."),
     ("25-day average dip (Kotegawa)", "It is for single stocks after a crash, not for Nifty."),
 ]

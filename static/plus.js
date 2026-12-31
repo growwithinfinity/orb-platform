@@ -11,7 +11,8 @@ const tblL = (head, rows) => tbl(head, rows).replace(/<th>\*/g, '<th class="l">'
 /* ---------- Guard ---------- */
 const GF = [["max_trades","Most trades a day","number"],["daily_loss","Most loss in a day (₹)","number"],["risk_per_trade","Most risk on one trade (₹)","number"],
   ["cooldown_min","Break after a loss (minutes)","number"],["last_entry","No new trade after","time"],["close_by","Close everything by","time"],
-  ["weekly_loss","Most loss in a week (₹)","number"],["cost_per_trade","Costs of one trade (₹)","number"]];
+  ["weekly_loss","Most loss in a week (₹)","number"],["cost_per_trade","Costs of one trade (₹)","number"],
+  ["news_before","No new trade before news (minutes)","number"],["news_after","No new trade after news (minutes)","number"]];
 const GN = Object.fromEntries(GF.map(([k, n]) => [k, n]));
 $("gGrid").innerHTML = GF.map(([k, n, t]) => `<div><label for="g_${k}">${n}</label><input id="g_${k}" type="${t}" min="0" step="any"></div>`).join("");
 function gShow(s, form = true) {
@@ -23,6 +24,8 @@ function gShow(s, form = true) {
      <div class="grid" style="margin-top:12px">${metric("You can still lose today", rs(s.left))}${metric("Trades today", s.trades + " of " + s.settings.max_trades)}
      ${metric("Today", rs(s.pnl), cls(s.pnl))}${metric("This week", rs(s.week_pnl), cls(s.week_pnl))}${metric("Open trade", s.open ? "Yes" : "No")}</div>`;
   if (form) GF.forEach(([k]) => $("g_" + k).value = s.settings[k]);
+  $("gNewsOut").innerHTML = (s.news_now ? box("err", `<b>News time now: ${esc(s.news_now.name)}.</b> No new trades. Think about closing or making open trades smaller.`) : "") +
+    (s.news.length ? tblL(["When", "*News", ""], s.news.map(n => `<tr><td>${esc(n.at.replace("T", " "))}</td><td class="l">${esc(n.name)}</td><td>${n.fixed ? "" : `<button class="alt" onclick="gNewsDel('${esc(n.id)}')" aria-label="Remove ${esc(n.name)}">Remove</button>`}</td></tr>`)) : "");
   const p = Object.entries(s.pending);
   $("gPend").innerHTML = p.length ? box("warn", "Waiting: " + p.map(([k, v]) => `${GN[k]} becomes <b>${esc(v.value)}</b> on ${v.from}`).join(", ") + ".") : "";
   $("gLog").innerHTML = s.log.length ? tblL(["Time", "*What", "₹"], s.log.map(x => `<tr><td>${esc(x.ts.slice(0, 16).replace("T", " "))}</td><td class="l">${esc(x.what)}</td><td class="${cls(x.rs)}">${x.rs == null ? "-" : fmt(x.rs)}</td></tr>`)) : '<p class="hint">Nothing yet.</p>';
@@ -38,6 +41,8 @@ async function gAsk(take) {
       : box("err", "<b>No.</b> " + s.reasons.map(esc).join(". ") + "."); } catch (e) { err(e); }
 }
 async function gClose() { try { gShow(await post("/api/guard/close", {pnl: val("gPnl")}), false); $("gPnl").value = ""; $("gAnswer").innerHTML = ""; toast("Result saved.", "ok"); } catch (e) { err(e); } }
+async function gNews() { try { gShow(await post("/api/guard/news", {name: val("nName"), at: val("nAt")}), false); $("nName").value = ""; toast("News added.", "ok"); } catch (e) { err(e); } }
+async function gNewsDel(id) { try { gShow(await post("/api/guard/news/remove", {id}), false); } catch (e) { err(e); } }
 PLUS.paperGuard = s => {
   if (!s.guard) return "";
   const b = s.blocked.filter(x => x.reasons.some(r => r.startsWith("Guard:")));
@@ -83,7 +88,7 @@ async function sGo() { try { $("sRun").disabled = true; await post("/api/setups/
 async function tRead() {
   try { const r = await api("/api/tools/read"), lv = x => x ? `${fmt(x.price)} <small>(${x.turns} turns)</small>` : "none found";
     $("tReadOut").innerHTML = `<div class="grid" style="margin-top:12px">${metric("Price", fmt(r.price))}${metric("Market type", r.day_type)}${metric("Fast line against slow line", r.ema_say === "up" ? "Up" : "Down", r.ema_say === "up" ? "pos" : "neg")}${metric("RSI", r.rsi)}${metric("Support", lv(r.support))}${metric("Resistance", lv(r.resistance))}</div>` +
-      box("warn", `At ${esc(r.time.slice(0, 16).replace("T", " "))}. RSI is ${esc(r.rsi_say)}. Trend line: ${esc(r.trend_line)}.${r.yesterday ? ` The day before: high ${fmt(r.yesterday[0])}, low ${fmt(r.yesterday[1])}.` : ""} For this market type: ${esc(r.use)}.`); } catch (e) { err(e); }
+      box("warn", `At ${esc(r.time.slice(0, 16).replace("T", " "))}. RSI is ${esc(r.rsi_say)}. Trend line: ${esc(r.trend_line)}.${r.yesterday ? ` The day before: high ${fmt(r.yesterday[0])}, low ${fmt(r.yesterday[1])}.` : ""} For this market type: ${esc(r.use)}.${r.price_volume ? ` Last 10 candles: ${esc(r.price_volume)}.` : ""}${r.hurst ? ` Hurst ${r.hurst.h}: ${esc(r.hurst.say)} (luck alone gives ${r.hurst.low} to ${r.hurst.high}).` : ""}`); } catch (e) { err(e); }
 }
 async function tUs() { try { const r = await api("/api/tools/us"); if (r.nasdaq) $("mNas").value = r.nasdaq.pct; if (r.dow) $("mDow").value = r.dow.pct; if (r.vix) $("mVix").value = r.vix.last;
   toast("Filled. US prices are from " + ((r.nasdaq || r.dow || r.vix).day) + ".", "ok"); } catch (e) { err(e); } }
@@ -95,6 +100,8 @@ async function tRange() { try { const r = await post("/api/tools/range", {close:
     `<p class="hint" style="margin-top:8px">${r.upper ? "On about 27 of 100 days price touches a line. After a touch, it closed back inside a bit less than half the time." : "Type today's open after 9:15 to see the two lines."}</p>`; } catch (e) { err(e); } }
 async function tSize() { try { const r = await post("/api/tools/size", {risk: val("zRisk"), entry: val("zEntry"), stop: val("zStop"), lot: val("zLot")});
   $("tSizeOut").innerHTML = box(r.lots ? "ok2" : "err", `<b>${esc(r.say)}</b>` + (r.lots ? ` Quantity ${r.qty}. Loss at the stop: ${rs(r.loss_at_stop)} before costs. Targets: 1R ${fmt(r.targets["1R"])}, 2R ${fmt(r.targets["2R"])}, 3R ${fmt(r.targets["3R"])}.` : "")); } catch (e) { err(e); } }
+async function tLuck() { try { const r = await post("/api/tools/luck", {reward: val("kRew"), trades: val("kN"), won: val("kWon")});
+  $("tLuckOut").innerHTML = box(r.say.startsWith("Better") ? "ok2" : r.say.startsWith("Below") ? "err" : "warn", `<b>${esc(r.say)}</b> You won ${r.mine}%. Break-even is ${r.break_even}%. Luck alone can reach about ${r.line}%.`); } catch (e) { err(e); } }
 async function tFib() { try { const r = await post("/api/tools/fibonacci", {low: val("fLow"), high: val("fHigh"), after: val("fAfter")});
   $("tFibOut").innerHTML = tbl(["Level", "Price"], r.levels.map(x => `<tr><td>${x[0]}</td><td>${fmt(x[1])}</td></tr>`)) + `<p class="hint" style="margin-top:8px">Move size ${fmt(r.size)}. 0.70 to 0.79 is the Video 4 ${esc(r.side)}. 0.854 is the 0.146 level of Video 13. Wait for a proof candle.</p>`; } catch (e) { err(e); } }
 let OV = null;
@@ -116,6 +123,29 @@ PLUS.tools = async () => { if (TOOLS_READY) return; TOOLS_READY = true; oLegs();
     $("learn").innerHTML = `<details class="lrn" open><summary>Your ${l.videos.length} videos</summary>${tblL(["*Video", "*What it teaches", "*Where it is in the software"], l.videos.map(v => `<tr><td>${esc(v[0])}</td><td class="l">${esc(v[1])}</td><td class="l">${esc(v[2])}</td></tr>`))}</details>` +
       l.books.map(g => `<details class="lrn"><summary>${esc(g[0])} (${g[1].length} books)</summary>${tblL(["*Book", "*Main idea"], g[1].map(b => `<tr><td class="l"><b>${esc(b[0])}</b><br><small style="color:var(--mute)">${esc(b[1])}</small></td><td class="l">${esc(b[2])}</td></tr>`))}</details>`).join("");
   } catch (e) { TOOLS_READY = false; err(e); } };
+
+/* ---------- Order Flow ---------- */
+const bars2 = (rows, lab) => { const m = Math.max(...rows.map(r => Math.abs(r[1]))) || 1;
+  return `<div class="scroll" style="max-height:420px">` + rows.map(r => `<div class="gx"><span>${fmt(r[0])}</span><div class="gn"><i style="width:${r[1] < 0 ? 100 * -r[1] / m : 0}%"></i></div><div class="gp"><i style="width:${r[1] > 0 ? 100 * r[1] / m : 0}%"></i></div><span>${lab(r[1])}</span></div>`).join("") + "</div>"; };
+async function oLive() {
+  $("oLiveOut").innerHTML = '<div class="loading">Getting the option chain...</div>';
+  try { const r = await api(`/api/flow/live?market=${val("oMarket")}&qty=${+val("oWant") || 0}`), g = r.gex, b = r.book, n = b.buy_now;
+    $("oLiveOut").innerHTML = box(g.net_cr > 0 ? "ok2" : "warn", `<b>${esc(g.say)}</b> ${g.warn.map(esc).join(" ")}`) +
+      `<div class="grid" style="margin-top:12px">${metric("Price", fmt(g.spot))}${metric("Net GEX (₹ crore)", fmt(g.net_cr), cls(g.net_cr))}${metric("Big plus level", g.plus ? fmt(g.plus) : "-")}${metric("Big minus level", g.minus ? fmt(g.minus) : "-")}${metric("Expiry", r.expiry)}</div>
+      <h3>GEX by strike</h3>${bars2([...g.rows].reverse(), v => fmt(v))}
+      <h3>Order book, nearest call option</h3>` + (b.warn.length ? box("err", "<b>Empty book. Do not use a market order.</b> " + b.warn.map(esc).join(". ") + ".") : box(b.compared ? "ok2" : "warn", b.compared ? "Normal number of waiting orders." : "Not compared yet. It needs about 20 minutes of saved data.")) +
+      `<div class="grid" style="margin-top:12px">${metric("Best buyer", fmt(b.bid))}${metric("Best seller", fmt(b.ask))}${metric("Gap", b.spread == null ? "-" : fmt(b.spread))}${n ? metric("Your average price", n.average ? fmt(n.average) : "-") + metric("Extra you pay", n.extra == null ? "-" : rs(n.extra)) : ""}</div>` +
+      (n && n.missing > 0 ? box("warn", `Only ${fmt(n.filled)} are waiting in the 5 levels we can see. Your order is bigger, so the real price can be worse.`) : "") +
+      `<p class="hint" style="margin-top:8px">Saved today: ${r.saved} times. Days saved: ${r.days}.</p>`; } catch (e) { $("oLiveOut").innerHTML = ""; err(e); }
+}
+async function oFoot() {
+  const f = $("fpFile").files[0]; if (!f) return err(new Error("Choose a file first."));
+  try { const d = new FormData(); d.append("file", f); const q = await fetch("/api/flow/footprint?zone=" + (+val("fpZone") || 0), {method: "POST", body: d}), r = await q.json(); if (!q.ok) throw new Error(r.detail || "Could not read the file.");
+    $("oFootOut").innerHTML = (r.bid_ask ? "" : box("warn", "The file has no bid and ask, so the side of each trade is a guess from the price before it.")) +
+      `<div class="grid" style="margin-top:12px">${metric("Bought in a hurry", fmt(r.buy))}${metric("Sold in a hurry", fmt(r.sell))}${metric("Delta", fmt(r.delta), cls(r.delta))}${metric("Seller level", r.seller_level == null ? "-" : fmt(r.seller_level))}${metric("Buyer level", r.buyer_level == null ? "-" : fmt(r.buyer_level))}</div>
+      <h3>Delta at each price</h3>${bars2(r.rows.map(x => [x.price, x.delta]), v => fmt(v))}
+      <p class="hint" style="margin-top:8px">${fmt(r.trades)} trades.${r.zone ? ` Zone size ${r.zone} points.` : ""}${r.unknown ? ` Side not known for ${fmt(r.unknown)}.` : ""} Watch what price does when it comes back to a level.</p>`; } catch (e) { err(e); }
+}
 
 /* ---------- 20-day breakout, fake money ---------- */
 async function fGo() {

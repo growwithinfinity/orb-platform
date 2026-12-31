@@ -11,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
+from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, storage, store, tools, upstox, watchlist
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -119,6 +119,18 @@ def _auto_thread():
                 pass
             _t.sleep(900)
     threading.Thread(target=loop, daemon=True).start()
+
+    def flow():                                              # save GEX and the order book every 5 minutes, to test them later
+        while True:
+            now = datetime.now(autopilot.IST)
+            if now.weekday() < 5 and (9, 20) <= (now.hour, now.minute) < (15, 30) and upstox.token():
+                for m in orderflow.INDEX:
+                    try:
+                        orderflow.live(m)
+                    except Exception:
+                        pass
+            _t.sleep(300)
+    threading.Thread(target=flow, daemon=True).start()
 STATE: dict = {"df": None, "source": None, "paper": None, "last_bt": None, "replay_queue": []}
 NOTIFIER = Notifier()
 
@@ -502,7 +514,7 @@ def paper_reset(body: dict = Body(default={})):
     STATE["replay_queue"] = []
     STATE["paper"] = Session(cfg, D.bar_minutes(df), capital=capital, risk=risk,
                              require_approval=bool(body.get("require_approval", False)), notifier=NOTIFIER,
-                             guard=guard.Guard(guard.load()[0].s) if body.get("use_guard") else None)
+                             guard=guard.Guard(guard.load()[0].s, None, guard.load()[1]["news"]) if body.get("use_guard") else None)
     return STATE["paper"].state()
 
 
@@ -716,6 +728,16 @@ def guard_ask(body: dict = Body(default={})):
     return _bad(work)
 
 
+@app.post("/api/guard/news")
+def guard_news(body: dict = Body(default={})):
+    return _bad(lambda: guard.add_news(body.get("name", ""), body.get("at", "")))
+
+
+@app.post("/api/guard/news/remove")
+def guard_news_remove(body: dict = Body(default={})):
+    return _bad(lambda: guard.remove_news(str(body.get("id"))))
+
+
 @app.post("/api/guard/close")
 def guard_close(body: dict = Body(default={})):
     return _bad(lambda: guard.close_trade(float(body["pnl"])) if body.get("pnl") not in (None, "") else _raise("Write the profit or loss first."))
@@ -777,6 +799,35 @@ def tools_fib(body: dict = Body(default={})):
 @app.post("/api/tools/size")
 def tools_size(body: dict = Body(default={})):
     return _bad(lambda: tools.trade_size(body["risk"], body["entry"], body["stop"], body["lot"], body.get("max_lots") or 5))
+
+
+@app.post("/api/tools/luck")
+def tools_luck(body: dict = Body(default={})):
+    return _bad(lambda: tools.luck_line(body["reward"], body["trades"], body["won"]))
+
+
+# ---------------- order flow ----------------
+@app.get("/api/flow/live")
+def flow_live(market: str = "NIFTY", qty: float = 0):
+    if not upstox.token():
+        raise HTTPException(400, "Save your Upstox token on the Data page first.")
+    try:
+        return orderflow.live(market, max(0.0, qty))
+    except Exception as e:
+        raise HTTPException(502, f"Could not get the live data: {e}")
+
+
+@app.post("/api/flow/footprint")
+async def flow_footprint(file: UploadFile = File(...), zone: float = 0):
+    raw = await file.read()
+
+    def work():
+        rows = orderflow.load_trades(raw)
+        p = [r["price"] for r in rows]
+        z = zone if zone > 0 else (max(p) - min(p)) / 40 if len(set(p)) > 60 else 0
+        fp = orderflow.footprint(rows, z)
+        return {**fp, **orderflow.delta_levels(fp), "trades": len(rows), "zone": round(z, 2), "bid_ask": "bid" in rows[0] and "ask" in rows[0]}
+    return await run_in_threadpool(_bad, work)
 
 
 @app.get("/api/tools/last")
