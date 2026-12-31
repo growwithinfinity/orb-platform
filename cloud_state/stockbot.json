@@ -1,0 +1,16 @@
+{
+ "capital": 1000000.0,
+ "start": "2026-12-29",
+ "last": "2026-12-29",
+ "cash": 1000000.0,
+ "queue": [],
+ "open": {},
+ "trades": [],
+ "curve": [],
+ "peak": 1000000.0,
+ "worst_fall_pct": 0.0,
+ "note": "",
+ "base": 1.010314232237279,
+ "good": false,
+ "stocks": 900
+}
