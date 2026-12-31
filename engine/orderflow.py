@@ -53,6 +53,24 @@ def delta_levels(fp: dict) -> dict:
     return {"seller_level": s["price"] if s and s["delta"] < 0 else None, "buyer_level": b["price"] if b and b["delta"] > 0 else None}
 
 
+def hints(fp: dict, trades: list[dict]) -> list[str]:
+    """Reels 2 and 5: who was in a hurry, and did price follow? Never a signal."""
+    r, out = fp["rows"], []
+    if len(r) < 4 or not fp["buy"] + fp["sell"]:
+        return out
+    first, last = trades[0]["price"], trades[-1]["price"]
+    k = max(1, len(r) // 4)
+    if last > first and fp["delta"] < 0:
+        out.append("Price went up, but sellers were in more of a hurry inside. Be careful with this rise.")
+    if last < first and fp["delta"] > 0:
+        out.append("Price went down, but buyers were in more of a hurry inside. Be careful with this fall.")
+    if sum(x["sell"] for x in r[-k:]) >= .5 * fp["sell"] > 0 and last > r[-k]["price"]:
+        out.append("Possible absorption at the bottom: many sellers hit there, but price came back up. A big buyer may be waiting. Do not sell in a hurry.")
+    if sum(x["buy"] for x in r[:k]) >= .5 * fp["buy"] > 0 and last < r[k - 1]["price"]:
+        out.append("Possible absorption at the top: many buyers hit there, but price came back down. A big seller may be waiting. Do not buy in a hurry.")
+    return out
+
+
 def level_result(level: float, zone: float, closes: list[float], n: int = 3) -> str:
     """What price did after coming back to a SELLER level."""
     top, run = level + zone, 0

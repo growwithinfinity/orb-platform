@@ -206,6 +206,23 @@
       </div><div id="tSizeOut"></div>
     </section>
     <section class="card">
+      <h2>Can a quick trade pay?</h2>
+      <p class="hint">Uses the candles loaded on the Data page. Compares the normal move with your costs, and shows how often you must be right just to break even.</p>
+      <div class="row"><button onclick="tPay()">Check moves and costs</button><button class="alt" onclick="tRisk()">Show the risk report</button></div>
+      <div id="tPayOut" aria-live="polite"></div><div id="tRiskOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>How much to risk on one trade?</h2>
+      <p class="hint">Uses the Kelly formula, cut in half and never above 2%. It is only as good as the numbers you type, so use your real results after costs.</p>
+      <div class="row">
+        <div><label for="bWin">Trades won (%)</label><input id="bWin" type="number" step="any" style="width:120px"></div>
+        <div><label for="bRew">Average win for each ₹1 lost</label><input id="bRew" type="number" step="any" value="2" style="width:150px"></div>
+        <div><label for="bN">Number of trades</label><input id="bN" type="number" value="100" style="width:120px"></div>
+        <div><label for="bCap">Trading money (₹)</label><input id="bCap" type="number" value="100000" style="width:140px"></div>
+        <button onclick="tBet()">Show</button>
+      </div><div id="tBetOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
       <h2>Luck or skill?</h2>
       <p class="hint">Checks if your win rate is better than luck. Use your last 100 trades or more.</p>
       <div class="row">

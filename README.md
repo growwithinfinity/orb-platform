@@ -92,6 +92,13 @@ against +0.23% (18% chance of luck), and about zero in 2025-26. Not passed. The 
 - Guard: no new trades around big news (15 minutes each side to start). Union Budget 2027 is marked expected, not announced.
 - Tools: luck line, Hurst, price with volume.
 
+## Nine reels of 31 Dec 2026 (new)
+- Setup Tester has 37 setups. Dominance candle (reel 3) and trend pullback (reel 9) FAILED: Nifty 1 minute 2017-25 -0.93R and -0.31R a trade after
+  costs, also on 5 minutes, Bank Nifty and 24 stocks. Reel 3 smooths prices with a centred filter, which can use future candles. Knowing the levels
+  too early raised our win rate from 32% to 37%, so it helps a cheat, but does not by itself explain the reel's 87%.
+- Tools: can a quick trade pay, risk report, how much to risk (half Kelly, 2% at most). Footprint: bought/sold table and absorption hints.
+- Not added: the AI screenshot tool (reel 7) and the real-money bot (reel 9). This software never places real orders.
+
 ## Guard, Setup Tester, Tools & Learn (new)
 - **Guard** (`engine/guard.py`): daily loss, trades per day, risk per trade, break after a loss, last entry time, close-by time and
   weekly loss. Stricter limits start now, looser ones on the next trading day. It gates paper trading and answers for trades you place

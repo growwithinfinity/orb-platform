@@ -154,6 +154,51 @@
 "Guide video 17",
 "Delta levels. Needs a file with every trade",
 "Order Flow"
+],
+[
+"Reel 1",
+"Trading maths: how much to risk, and a risk report",
+"Tools: How much to risk, Risk report"
+],
+[
+"Reel 2",
+"Read a footprint: sold on the left, bought on the right",
+"Order Flow: Footprint"
+],
+[
+"Reel 3",
+"Dominance candle at support. Failed our test",
+"Setup Tester"
+],
+[
+"Reel 4",
+"A free website with order blocks. Your software already marks tested ones",
+"Order Blocks"
+],
+[
+"Reel 5",
+"Market makers and absorption",
+"Order Flow: Footprint"
+],
+[
+"Reel 6",
+"Being right is not enough: the move must be bigger than the cost",
+"Tools: Can a quick trade pay?"
+],
+[
+"Reel 7",
+"AI that reads a chart picture. No proof shown, so not added",
+"Not added"
+],
+[
+"Reel 8",
+"Replay a trade 10,000 times",
+"Time Machine"
+],
+[
+"Reel 9",
+"Trend pullback bot. Rules failed our test. The real-money bot is not added",
+"Setup Tester"
 ]
 ],
 "books": [

@@ -806,6 +806,21 @@ def tools_luck(body: dict = Body(default={})):
     return _bad(lambda: tools.luck_line(body["reward"], body["trades"], body["won"]))
 
 
+@app.post("/api/tools/bet")
+def tools_bet(body: dict = Body(default={})):
+    return _bad(lambda: tools.kelly(body["win"], body["reward"], body["capital"], body["trades"]))
+
+
+@app.get("/api/tools/pay")
+def tools_pay():
+    return _bad(tools.can_it_pay, _need_data())
+
+
+@app.get("/api/tools/risk")
+def tools_risk():
+    return _bad(tools.risk_report, _need_data())
+
+
 # ---------------- order flow ----------------
 @app.get("/api/flow/live")
 def flow_live(market: str = "NIFTY", qty: float = 0):
@@ -826,7 +841,7 @@ async def flow_footprint(file: UploadFile = File(...), zone: float = 0):
         p = [r["price"] for r in rows]
         z = zone if zone > 0 else (max(p) - min(p)) / 40 if len(set(p)) > 60 else 0
         fp = orderflow.footprint(rows, z)
-        return {**fp, **orderflow.delta_levels(fp), "trades": len(rows), "zone": round(z, 2), "bid_ask": "bid" in rows[0] and "ask" in rows[0]}
+        return {**fp, **orderflow.delta_levels(fp), "hints": orderflow.hints(fp, rows), "trades": len(rows), "zone": round(z, 2), "bid_ask": "bid" in rows[0] and "ask" in rows[0]}
     return await run_in_threadpool(_bad, work)
 
 

@@ -100,6 +100,12 @@ async function tRange() { try { const r = await post("/api/tools/range", {close:
     `<p class="hint" style="margin-top:8px">${r.upper ? "On about 27 of 100 days price touches a line. After a touch, it closed back inside a bit less than half the time." : "Type today's open after 9:15 to see the two lines."}</p>`; } catch (e) { err(e); } }
 async function tSize() { try { const r = await post("/api/tools/size", {risk: val("zRisk"), entry: val("zEntry"), stop: val("zStop"), lot: val("zLot")});
   $("tSizeOut").innerHTML = box(r.lots ? "ok2" : "err", `<b>${esc(r.say)}</b>` + (r.lots ? ` Quantity ${r.qty}. Loss at the stop: ${rs(r.loss_at_stop)} before costs. Targets: 1R ${fmt(r.targets["1R"])}, 2R ${fmt(r.targets["2R"])}, 3R ${fmt(r.targets["3R"])}.` : "")); } catch (e) { err(e); } }
+async function tPay() { try { const r = await api("/api/tools/pay");
+  $("tPayOut").innerHTML = `<div style="margin-top:12px">` + tblL(["*Time in trade", "Normal move (points)", "Cost (points)", "Must be right"], r.rows.map(x => `<tr><td class="l">${x[0]}</td><td>${fmt(x[1])}</td><td>${fmt(r.cost)}</td><td class="${x[2] == null ? "neg" : ""}">${x[2] == null ? "Not possible" : x[2] + "%"}</td></tr>`)) + `</div><p class="hint" style="margin-top:8px">A coin is right 50% of the time. "Not possible" means the cost is bigger than the normal move.</p>`; } catch (e) { err(e); } }
+async function tRisk() { try { const r = await api("/api/tools/risk");
+  $("tRiskOut").innerHTML = `<div class="grid" style="margin-top:12px">${metric("Return per year", r.per_year + "%", cls(r.per_year))}${metric("Worst fall", r.worst_fall + "%", "neg")}${metric("Swings per year", r.swings + "%")}${metric("Average very bad day", r.bad_day + "%", "neg")}</div><p class="hint" style="margin-top:8px">${r.days} days of loaded data, if you only held it.</p>`; } catch (e) { err(e); } }
+async function tBet() { try { const r = await post("/api/tools/bet", {win: val("bWin"), reward: val("bRew"), trades: val("bN"), capital: val("bCap")});
+  $("tBetOut").innerHTML = box(r.risk_pct ? "ok2" : "err", `<b>${esc(r.say)}</b>` + (r.risk_pct ? ` ${rs(r.risk_rs)}, which is ${r.risk_pct}% of your money.` : "")); } catch (e) { err(e); } }
 async function tLuck() { try { const r = await post("/api/tools/luck", {reward: val("kRew"), trades: val("kN"), won: val("kWon")});
   $("tLuckOut").innerHTML = box(r.say.startsWith("Better") ? "ok2" : r.say.startsWith("Below") ? "err" : "warn", `<b>${esc(r.say)}</b> You won ${r.mine}%. Break-even is ${r.break_even}%. Luck alone can reach about ${r.line}%.`); } catch (e) { err(e); } }
 async function tFib() { try { const r = await post("/api/tools/fibonacci", {low: val("fLow"), high: val("fHigh"), after: val("fAfter")});
@@ -143,7 +149,8 @@ async function oFoot() {
   try { const d = new FormData(); d.append("file", f); const q = await fetch("/api/flow/footprint?zone=" + (+val("fpZone") || 0), {method: "POST", body: d}), r = await q.json(); if (!q.ok) throw new Error(r.detail || "Could not read the file.");
     $("oFootOut").innerHTML = (r.bid_ask ? "" : box("warn", "The file has no bid and ask, so the side of each trade is a guess from the price before it.")) +
       `<div class="grid" style="margin-top:12px">${metric("Bought in a hurry", fmt(r.buy))}${metric("Sold in a hurry", fmt(r.sell))}${metric("Delta", fmt(r.delta), cls(r.delta))}${metric("Seller level", r.seller_level == null ? "-" : fmt(r.seller_level))}${metric("Buyer level", r.buyer_level == null ? "-" : fmt(r.buyer_level))}</div>
-      <h3>Delta at each price</h3>${bars2(r.rows.map(x => [x.price, x.delta]), v => fmt(v))}
+      ${r.hints.map(h => box("warn", esc(h))).join("")}<h3>Delta at each price</h3>${bars2(r.rows.map(x => [x.price, x.delta]), v => fmt(v))}
+      <h3>Footprint</h3><div class="scroll" style="max-height:420px">${tbl(["Price", "Sold", "Bought", "In a hurry"], r.rows.map(x => `<tr><td>${fmt(x.price)}</td><td class="neg">${fmt(x.sell)}</td><td class="pos">${fmt(x.buy)}</td><td>${x.buy >= 2 * x.sell ? "Buyers" : x.sell >= 2 * x.buy ? "Sellers" : "-"}</td></tr>`))}</div>
       <p class="hint" style="margin-top:8px">${fmt(r.trades)} trades.${r.zone ? ` Zone size ${r.zone} points.` : ""}${r.unknown ? ` Side not known for ${fmt(r.unknown)}.` : ""} Watch what price does when it comes back to a level.</p>`; } catch (e) { err(e); }
 }
 

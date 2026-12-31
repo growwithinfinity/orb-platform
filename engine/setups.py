@@ -413,6 +413,42 @@ def trend_line(b: Bars, wait=60):
     return out
 
 
+def _big_lows(b: Bars, step: int, k=3, early=0):
+    """Turning lows on candles made of `step` small ones: (price, small candle from which it is known, big ATR there)."""
+    size = int(np.median(np.diff(b.mins)[np.diff(b.mins) > 0])) if len(b) > 1 else 5
+    key = b.day * 10000 + (b.mins - 555) // (size * step)
+    end = np.flatnonzero(np.r_[np.diff(key) != 0, True]); start = np.r_[0, end[:-1] + 1]
+    lo, hi = np.minimum.reduceat(b.l, start), np.maximum.reduceat(b.h, start)
+    a, n, ok = atr(hi, lo, b.c[end]), len(end), np.ones(len(end), bool); ok[:k] = ok[n - k:] = False
+    for j in range(1, k + 1):
+        ok &= (lo < np.roll(lo, j)) & (lo < np.roll(lo, -j))
+    return [(lo[p], end[p + k - early] + 1, a[p]) for p in np.flatnonzero(ok)]
+
+
+def dominance(b: Bars, step=3, body=0.6, near=0.3, early=0):
+    """Reel 3. Green candle with almost no lower wick at a support marked on a bigger candle. early > 0 is cheating, for tests only."""
+    out, lows, x, last = [], _big_lows(b, step, early=early), 0, -99
+    rng = b.h - b.l
+    good = (b.c > b.o) & (rng > 0) & (b.c - b.o >= body * rng) & (b.o - b.l <= 0.1 * rng)
+    for i in np.flatnonzero(good):
+        while x < len(lows) and lows[x][1] <= i:
+            x += 1
+        for level, _, a in lows[max(0, x - 3):x][::-1]:
+            if abs(b.l[i] - level) <= near * a and b.c[i] > level and i - last > step:
+                out.append((int(i), level - 0.5 * a, ("R", 2.0))); last = i
+                break
+    return out
+
+
+def trend_pullback(b: Bars, low=40.0, stop=0.25, target=0.40):
+    """Reel 9, as shown on its screen. 50 EMA over 200 EMA, RSI comes back over 40, market is moving more than usual."""
+    f, s = ema(b.c, 50), ema(b.c, 200)
+    r = b.rsi if b.sign == 1 else rsi(b.c)
+    busy = b.atr > pd.Series(b.atr).rolling(100).mean().to_numpy()
+    ix = np.flatnonzero((f > s) & (r > low) & (np.r_[0, r[:-1]] <= low) & busy)
+    return [(int(i), b.c[i] - abs(b.c[i]) * stop / 100, ("R", target / stop)) for i in ix if i > 200]
+
+
 def opening_range(b: Bars, minutes=15):
     """Book: opening range breakout (Crabel). Stop on the other side, out at the end of the day. No volume check."""
     out = []
@@ -559,6 +595,8 @@ SETUPS = {
               lambda b, share=0.70: value_area(b, "in", share), None, ({"share": 0.68}, {"share": 0.75})),
     "vwapr": ("Back to the day's average price", "Guide video 15", "5m", mean_return, None, ({"k": 1.8}, {"k": 2.2})),
     "tline": ("Trend line, third touch", "Guide video 15", "15m", trend_line, None, ({"wait": 45}, {"wait": 80})),
+    "dom": ("Dominance candle at support or resistance", "Reel 3", "5m", dominance, None, ({"body": 0.5}, {"near": 0.4})),
+    "tpull": ("Trend pullback (50/200 EMA and RSI)", "Reel 9", "5m", trend_pullback, None, ({"low": 38}, {"low": 42})),
     "ema827": ("8 EMA and 27 EMA cross", "Video 1", "15m", ema_two_line, x_video1, ({"fast": 9, "slow": 21}, {"slow": 30})),
     "hammer": ("Hammer / shooting star", "Video 3", "15m", hammer, None, ({"wick": 1.8}, {"wick": 2.5})),
     "soldiers": ("3 white soldiers / 3 black crows", "Video 3", "15m", soldiers, None, ({"body": 0.5}, {"body": 0.7})),

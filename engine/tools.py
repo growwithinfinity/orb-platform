@@ -99,6 +99,53 @@ def luck_line(reward, trades, won) -> dict:
     return {"break_even": round(even * 100, 1), "line": round(min(line, 1) * 100, 1), "mine": round(mine * 100, 1), "say": say}
 
 
+def kelly(win_pct, reward, capital, trades=100) -> dict:
+    """Reel 1, sizing formula (Kelly 1956): share of money = win rate - loss rate / reward. We show at most half of it."""
+    w, b, cap, n = float(win_pct) / 100, _pos("Reward", reward), _pos("Capital", capital), int(_pos("Number of trades", trades))
+    if not 0 <= w <= 1:
+        raise ValueError("Win rate must be between 0 and 100.")
+    full = w - (1 - w) / b
+    low = w - 2 * math.sqrt(max(w * (1 - w), 1e-9) / n)               # your win rate if you were a bit lucky
+    safe = low - (1 - low) / b
+    half = min(max(full, 0) / 2, 0.02)
+    say = ("Bet nothing. With these numbers you lose money over time." if full <= 0 else
+           "Bet nothing with real money yet. With so few trades, this can still be luck." if safe <= 0 else
+           "Risk at most this much on one trade. Smaller is safer.")
+    return {"full": round(full * 100, 1), "risk_pct": round(half * 100, 2) if safe > 0 else 0.0,
+            "risk_rs": round(cap * half, 0) if safe > 0 else 0.0, "say": say}
+
+
+def risk_report(df: pd.DataFrame) -> dict:
+    """Reel 1, the report part: yearly return, swings, worst fall and average of the worst 5% of days."""
+    c = df["close"].groupby(df.index.normalize()).last()
+    if len(c) < 60:
+        raise ValueError("Load at least 60 days first.")
+    r = c.pct_change().dropna(); k = max(1, int(len(r) * .05))
+    return {"days": len(c), "per_year": round(((c.iloc[-1] / c.iloc[0]) ** (250 / len(r)) - 1) * 100, 1), "swings": round(float(r.std() * 250 ** .5 * 100), 1),
+            "worst_fall": round(float((1 - c / c.cummax()).max() * 100), 1), "bad_day": round(float(r.nsmallest(k).mean() * 100), 2)}
+
+
+def can_it_pay(df: pd.DataFrame, cost_pct=0.03, slip=2.0) -> dict:
+    """Reel 6: is the average move bigger than the cost? Win rate needed when wins and losses are both one average move."""
+    c, day = df["close"].to_numpy(float), pd.factorize(df.index.normalize())[0]
+    step = df.index.to_series().diff().dropna().median().total_seconds() / 60
+    cost, rows = 2 * (c.mean() * cost_pct / 100 + slip), []
+    for m in (1, 5, 15, 30, 60, 120):
+        k = round(m / step)
+        if k < 1 or k * step != m or len(c) <= k:
+            continue
+        same = day[k:] == day[:-k]
+        if same.sum() > 100:
+            rows.append([f"{m} min", abs(c[k:] - c[:-k])[same].mean()])
+    d = pd.Series(c, df.index).groupby(df.index.normalize()).last().diff().abs().dropna()
+    if len(d) > 20:
+        rows.append(["1 day", d.mean()])
+    if not rows:
+        raise ValueError("Load more candles first.")
+    need = lambda mv: round(50 + 50 * cost / mv, 0)
+    return {"cost": round(cost, 1), "rows": [[n, round(float(v), 1), need(v) if need(v) <= 100 else None] for n, v in rows]}
+
+
 def fibonacci(low, high, after="rise") -> dict:
     low, high = _pos("Low", low), _pos("High", high)
     if high <= low:
