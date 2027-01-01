@@ -229,3 +229,36 @@ PLUS.bot = () => { botGo(); if (!$("botOld").innerHTML) botOld(); };
 /* hosted copy: show Log out, and check every 5 minutes, while this page is open, that saving still works */
 const meCheck = () => api("/api/me").then(m => { $("outForm").hidden = !m.login; if (m.save_error) toast("Your changes are not being saved right now. Do not close this page. It keeps trying.", "err"); return m; });
 meCheck().then(m => { if (m.login) setInterval(() => meCheck().catch(() => {}), 300000); }).catch(() => {});
+
+/* ---------- Monthly ideas, fake money ---------- */
+const mBox = (v, name) => box("warn", v.days < 120 ? `Too early to judge: ${v.days} of at least 120 market days.` : `${v.days} market days done.`) +
+  `<div class="grid" style="margin-top:12px">${metric("Fake money now", rs(v.money), cls(v.pct))}${metric("Result", pc(v.pct), cls(v.pct))}${metric(name, pc(v.market_pct), cls(v.market_pct || 0))}${metric("Worst fall", v.fall + "%")}</div>`;
+async function mGo() {
+  $("mTurn").innerHTML = '<div class="loading">Loading...</div>';
+  try { const r = await api("/api/monthly"), d = r.dates, t = r.turn, k = r.top;
+    $("mTurn").innerHTML = box(d.action ? "ok2" : "warn", d.action === "buy" ? "<b>Today is the buy day.</b> Fake money only for now." : d.action === "sell" ? "<b>Today is the sell day.</b>" :
+        d.in ? `<b>Inside the window.</b> Sell day: ${d.sell}. Next buy day: ${d.next_buy}.` : `<b>Stay out now.</b> Buy day: ${d.buy}. Sell day: ${d.sell}.`) +
+      (d.sure ? "" : box("warn", "NSE has not given the holiday list for this year yet, so the dates may move.")) + (t ? mBox(t, "Just holding Nifty") +
+      (t.trades.length ? "<div class=\"scroll\" style=\"margin-top:10px\">" + tblL(["Bought", "At", "Sold", "At", "Result"], t.trades.map(x => `<tr><td>${x.bought}</td><td>${fmt(x.entry)}</td><td>${x.sold}</td><td>${fmt(x.exit)}</td><td class="${cls(x.pct)}">${pc(x.pct)}</td></tr>`)) + "</div>" : "") : '<p class="hint">The fake-money test starts after the next daily run.</p>');
+    $("mTop").innerHTML = k ? mBox(k, "Average stock") + (k.good ? "" : box("warn", "The average stock is below its 100-day average, so this idea stays in cash.")) +
+      `<h3>Strongest 10 today</h3><p>${k.list.map(esc).join(", ") || "-"}</p><p class="hint">This is a list for study, not a buy list. The bot changes its stocks only at the end of the month.</p>` +
+      (k.open.length ? "<h3>Holding now</h3><div class=\"scroll\">" + tblL(["*Stock", "Result", "Bought", "At", "Now"], k.open.map(x => `<tr><td class="l"><b>${esc(x.stock)}</b></td><td class="${cls(x.pct)}">${pc(x.pct)}</td><td>${x.bought}</td><td>${fmt(x.entry)}</td><td>${fmt(x.now)}</td></tr>`)) + "</div>" : "")
+      : '<p class="hint">The fake-money test starts after the next daily run.</p>';
+    const s = r.strangle, q = s && s.open;
+    $("mOpt").innerHTML = !s || !s.started ? '<p class="hint">The fake-money test starts after the next daily run.</p>' : box("warn", s.finished < s.need ? `Too early to judge: ${s.finished} of at least ${s.need} finished trades. That takes about a year.` : `${s.finished} trades done.`) +
+      (q ? `<h3>Open now</h3><div class="grid">${metric("Sold call", fmt(q.call.strike))}${metric("Sold put", fmt(q.put.strike))}${metric("Premium got", fmt(q.sold))}${metric("Cost to close", fmt(q.value))}${metric("Now, one lot", rs(q.rs), cls(q.rs))}${metric("Margin needed, about", rs(q.margin))}</div><p class="hint" style="margin-top:8px">Expiry ${q.expiry}. Close at ${fmt(q.goal)} (profit), at ${fmt(q.stop)} (loss), or 21 days before expiry. Sold on ${q.day}.</p>` : `<p class="hint">No open trade. It sells again about 45 days before a monthly expiry.</p>`) +
+      (s.trades.length ? "<h3>Finished</h3><div class=\"scroll\">" + tblL(["Sold", "One lot", "On margin", "Closed", "*Why"], s.trades.map(x => `<tr><td>${x.sold_on}</td><td class="${cls(x.rs)}">${rs(x.rs)}</td><td class="${cls(x.pct)}">${pc(x.pct)}</td><td>${x.left_on}</td><td class="l">${esc(x.why)}</td></tr>`)) + "</div>" : "");
+    $("mMix").innerHTML = r.mix ? `<p class="hint" style="margin-top:10px"><b>Fake money so far:</b> ${pc(r.mix.pct)} (${r.mix.days} ${r.mix.days === 1 ? "day" : "days"}).</p>` : '<p class="hint" style="margin-top:10px">The fake-money result shows here after the first daily runs.</p>';
+  } catch (e) { $("mTurn").innerHTML = ""; err(e); }
+}
+async function mOld() {
+  try { const r = await api("/static/monthly.json"), part = (x, name, years, note) => `<h3>On old prices, ${years}</h3><div class="grid">${metric("Profit a year", x.bot[0] + "%", "pos")}${metric(name, x.market[0] + "%")}${metric("Worst fall", x.bot[1] + "%", "neg")}${metric(name + " fell", x.market[1] + "%", "neg")}</div><p style="margin:14px 0 4px">Growth of ₹1 before tax: idea (green), ${name.toLowerCase()} (dashed)</p>${labSpark(x.curve, x.market_curve)}` + box("warn", note) +
+      `<details class="lrn"><summary>Year by year</summary><div class="scroll">` + tbl(["Year", "Idea", name], [...x.years].reverse().map(y => `<tr><td>${y[0]}</td><td class="${cls(y[1])}">${pc(y[1])}</td><td class="${cls(y[2])}">${pc(y[2])}</td></tr>`)) + "</div></details>";
+    $("mTurnOld").innerHTML = part(r.turn, "Holding Nifty", "1996 to 2026", "<b>Not proven for the future.</b> It was strong for 28 years, but made almost nothing in 2024, 2025 and 2026. Money kept in a liquid fund on the other days can add about 4% a year. That is not counted here.");
+    $("mTopOld").innerHTML = part(r.top, "Average stock", "2006 to 2026", "<b>Big falls are normal here.</b> It once fell 41% and lost money in several years. When we changed the stocks on other days of the month, it made 15.7% to 19% a year, so expect less than the number above.");
+    $("mOptOld").innerHTML = "<h3>Real NSE prices, 2011 to 2026</h3>" + box("err", "<b>It works only on the famous day.</b> Selling 45 days before expiry looked very good. A few days earlier or later, most of the profit is gone. That is luck, not a strategy. The worst single trade lost more than half of the margin.") +
+      `<div class="scroll">` + tbl(["Sell before expiry", "Won", "A year, on margin", "Worst year"], r.option.map(x => `<tr><td>${x[0]}</td><td>${x[1]}%</td><td class="${cls(x[2])}">${pc(x[2])}</td><td class="neg">${x[3]}%</td></tr>`)).replace("<table", '<table class="tight"') + "</div>";
+    $("mTube").innerHTML = tblL(["*Idea", "*Answer", "*Our result", "*Channel"], r.youtube.map(x => `<tr><td class="l"><b>${esc(x[0])}</b></td><td class="l">${esc(x[3])}</td><td class="l">${esc(x[2])}</td><td class="l">${esc(x[1])}</td></tr>`));
+  } catch (e) { err(e); }
+}
+PLUS.month = () => { mGo(); if (!$("mTube").innerHTML) mOld(); };

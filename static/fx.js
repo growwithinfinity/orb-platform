@@ -1,7 +1,7 @@
 /* Page routing, theme, animations (hero candles, market-flow canvas, heatmap), market pages. No external libraries. */
 (function () {
 const g = id => document.getElementById(id);
-const TITLES = {guard:"Guard", setups:"Setup Tester", tools:"Tools & Learn", flow:"Order Flow", bot:"Stock Bot", lab: "Strategy Lab", home:"Home", data:"Data & Strategy", market:"Market scanner", tm:"Time Machine", trade:"Paper & Risk", auto:"Autopilot", ob:"Order Blocks", journal:"Journal", alerts:"Alerts & Live"};
+const TITLES = {guard:"Guard", setups:"Setup Tester", tools:"Tools & Learn", flow:"Order Flow", bot:"Stock Bot", month:"Monthly Ideas", lab: "Strategy Lab", home:"Home", data:"Data & Strategy", market:"Market scanner", tm:"Time Machine", trade:"Paper & Risk", auto:"Autopilot", ob:"Order Blocks", journal:"Journal", alerts:"Alerts & Live"};
 let SCAN = null;
 
 /* ---------- toast ---------- */

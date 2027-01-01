@@ -2,7 +2,7 @@
 
 Rules (Zerodha "The Long & The Short" ep. 48): 45 days before the monthly expiry sell one call and one put, each about half a normal move away.
 Buy them back at half the premium, at double the premium, or 21 days before expiry. Everything uses NSE's daily closing prices.
-Test on real NSE prices 2011 to 2026: research/option45.py, results in static/option45.json
+Test on real NSE prices 2011 to 2026: it passed on day 45 but FAILED when the selling day moved (research/option45_days.py). Kept only to learn.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import pandas as pd
 from engine import storage
 from engine.autopilot import IST
 
-FILE, LOT, MARGIN, AWAY, ENTER, LEAVE, NEED = "option45.json", 65, .15, .52, 45, 21, 12
+FILE, LOT, MARGIN, AWAY, ENTER, LEAVE, NEED = "strangle45.json", 65, .15, .52, 45, 21, 12
 
 
 def price(chain: pd.DataFrame, typ: str, strike: float, tol: float):

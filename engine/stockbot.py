@@ -21,7 +21,7 @@ CAPITAL, SLOTS, STOP, TARGET, COST = 1_000_000.0, 10, .14, .28, .0025
 UNIVERSE, TOP, VOL_X, FAR, RSI_LO, RSI_HI = 500, 50, 1.5, 1.15, 60, 80
 MIN_DAYS, DEAD_DAYS, DEAD_CUT = 120, 10, .30
 MIN_STOCKS = 400          # fewer stocks than this means the download failed: wait
-MAX_MOVE = .45            # a bigger one-day move is treated as a wrong price and not bought
+SHARED: dict = {}          # today's prices and study, so they are downloaded only once
 
 
 def names() -> list[str]:
@@ -70,7 +70,7 @@ def study(p: dict[str, pd.DataFrame]) -> dict:
     good = market > market.rolling(200).mean()
     sig = (uni & (mom.rank(axis=1, ascending=False) <= TOP) & (c > m50) & (m50 > m200) & (c <= FAR * m50)
            & (c >= f.rolling(252, min_periods=200).max() * .99999) & (t >= VOL_X * t.rolling(50).mean()) & (rsi >= RSI_LO) & (rsi <= RSI_HI))
-    return {"sig": sig.mul(good, axis=0).astype(bool), "mom": mom, "good": good, "market": market, "watch": sig, "uni": uni}
+    return {"sig": sig.mul(good, axis=0).astype(bool), "mom": mom, "good": good, "market": market, "watch": sig, "uni": uni, "rank": rank}
 
 
 def new_state(day: str, queue: list[str]) -> dict:
@@ -162,9 +162,10 @@ def view(st: dict) -> dict:
 
 
 def run(get=fetch) -> tuple[dict, list[str]]:
-    """Once a day. Returns the page data and the messages to send."""
+    """Once a day. Returns the page data and the messages to send. Keeps the prices in SHARED for the monthly ideas."""
     p = get()
     s = study(p)
+    SHARED.update(p=p, s=dict(s))
     day = p["close"].index[-1]
     st = storage.load(FILE, {})
     old_buys, old_sells = set(), 0

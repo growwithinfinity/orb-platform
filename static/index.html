@@ -16,6 +16,7 @@
   <nav class="nav" id="nav">
     <button class="nv on" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span class="t">Home</span></button>
     <button class="nv" data-go="bot"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg><span class="t">Stock Bot</span></button>
+    <button class="nv" data-go="month"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/></svg><span class="t">Monthly Ideas</span></button>
     <button class="nv" data-go="guard"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M12 8v5M12 16h.01"/></svg><span class="t">Guard</span></button>
     <button class="nv" data-go="setups"><svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-8M19 19V7"/><path d="M3 21h18"/></svg><span class="t">Setup Tester</span></button>
     <button class="nv" data-go="tools"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H6a2 2 0 01-2-2zM20 5h-7v14h5a2 2 0 002-2z"/></svg><span class="t">Tools &amp; Learn</span></button>
@@ -430,6 +431,44 @@
     <section class="card">
       <h2>What happened on old prices</h2>
       <div id="botOld"></div>
+    </section>
+  </div>
+
+  <div class="page" id="p-month">
+    <section class="card">
+      <h2>Turn of the month <span class="badge up">PAPER MONEY ONLY</span></h2>
+      <p class="hint">Hold Nifty for only about 8 market days each month. Buy near 3:20 pm on the 5th last market day. Sell near 3:20 pm on the 3rd market day of the next month. On other days stay out.</p>
+      <div class="row"><button onclick="mGo()">Refresh</button></div>
+      <div id="mTurn" style="margin-top:14px" aria-live="polite"></div>
+      <div id="mTurnOld"></div>
+    </section>
+    <section class="card">
+      <h2>Top 10 <span class="badge up">PAPER MONEY ONLY</span></h2>
+      <p class="hint">On the last market day of each month, pick the 10 strongest of the 250 most traded stocks in an up-trend. Buy at the next open, one tenth each. Stay in cash when the average stock is below its 100-day average.</p>
+      <div id="mTop"></div>
+      <div id="mTopOld"></div>
+    </section>
+    <section class="card">
+      <h2>45-day option selling <span class="badge">FAILED OUR CHECK</span></h2>
+      <p class="hint">45 days before the monthly Nifty expiry, sell one call and one put, both away from the price. Buy them back when half the premium is earned, when the premium doubles, or 21 days before expiry. It runs on fake money only so you can see how it behaves. Do not use it with real money.</p>
+      <div id="mOpt"></div>
+      <div id="mOptOld"></div>
+    </section>
+    <section class="card">
+      <h2>Three parts together</h2>
+      <p class="hint">One third each: Stock Bot, Nifty + gold + US funds, and turn of the month. Old prices, April 2011 to October 2026, costs counted, before tax. Money not in use earns 6% a year in a liquid fund in the turn of the month part.</p>
+      <div class="scroll"><table class="tight"><thead><tr><th>Money in</th><th>A year</th><th>Worst fall</th><th>Worst 1 year</th></tr></thead><tbody>
+        <tr><td><b>Three parts</b></td><td>15.5%</td><td>14%</td><td>-3%</td></tr>
+        <tr><td>Half and half</td><td>17.6%</td><td>19%</td><td>-5%</td></tr>
+        <tr><td>Three parts + Top 10</td><td>16.5%</td><td>14%</td><td>-11%</td></tr>
+        <tr><td>Only a Nifty fund</td><td>10.0%</td><td>38%</td><td>-33%</td></tr>
+      </tbody></table></div>
+      <div id="mMix"></div>
+    </section>
+    <section class="card">
+      <h2>What we tested from YouTube</h2>
+      <p class="hint">We listed 998 trading videos and read the words of about 40, including the most watched Indian channels. These had rules clear enough to test.</p>
+      <div class="scroll" id="mTube"></div>
     </section>
   </div>
 

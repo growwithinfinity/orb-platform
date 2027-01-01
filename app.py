@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist, world
+from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, monthly, option45, orderblock, orderflow, news, options_lab, orbscan, race, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist, world
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -397,6 +397,14 @@ def bot_state():
         return stockbot.view({})
     v = stockbot.view(_cloud_file(stockbot.FILE) or {})
     return {**v, "mix": stockbot.mix(_cloud_file(stockbot.FILE) or {}, _cloud_file("race.json") or {})}
+
+
+@app.get("/api/monthly")
+def monthly_state():
+    """Turn of the month, Top 10 and the three-part mix. They run on GitHub every market day."""
+    off = os.getenv("ORB_NO_CLOUD")
+    st = {} if off else _cloud_file(monthly.FILE) or {}
+    return {**monthly.view(st), "strangle": option45.view({} if off else _cloud_file(option45.FILE) or {}), "mix": None if off else monthly.mix3(_cloud_file(stockbot.FILE) or {}, _cloud_file("race.json") or {}, st)}
 
 
 def _cloud_race() -> dict | None:

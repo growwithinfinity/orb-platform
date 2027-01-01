@@ -189,3 +189,13 @@ With ~500 tests about 25 pass by luck, so an idea only counts if it works on cle
 - Pairs (top 200, 2008-26): +0.63% a pair trade after costs, t = 1.4. Tested for cointegration: +0.15%, t = 0.4. Not proof.
 - Stock Bot changes (order, 5 to 30 stocks, volatility size, delivery filter): none beat picking the same list in random order (15.3 to 19.5% a year). Rules unchanged.
 - Half Stock Bot, half gold (GOLDBEES), 2011-26: fall 18% instead of 32%, Sharpe 1.36 instead of 1.13. Mixing unrelated things was the only change that helped.
+
+## 1 January 2027 (night): YouTube sweep, 75 searches, 998 videos listed, about 40 transcripts read
+Rules were written before each test. Stocks: all NSE companies with dead ones, 2006-Oct 2026, 0.25% a side. Results: `static/monthly.json`.
+- Top 10 momentum (monthly, top 250, EMA 50>100>200, cash under the 100-day market average): 21.0% a year, fall 41%, halves 21.2/20.8, alpha t 3.1, 17.5% after 20% tax,
+  other change days 15.7-19.0%, 0 of 90 random pickers as good (best 14.6%). Fake money in `engine/monthly.py`.
+- Turn of the month on Nifty 1996-2026: 14.6 bp a day inside, 0.4 bp outside, t 4.2 by day; all 5-year blocks up; about zero in 2024-26. Fake money too.
+- Mix, Apr 2011-Oct 2026: bot + funds 17.6% / fall 19%; + turn of the month 15.5% / 14%; + Top 10 16.5% / 14%. Calmer, not richer.
+- 45-day short strangle on real NSE closes 2011-26 (GitHub job `research.yml`): day 45 +0.34% a trade, t 3.6, but days 55, 52, 49, 43, 40, 37, 35 gave t 1.7, 0.8, 1.1, 2.0, 1.2, 1.1, -0.6. Failed.
+- Failed or not better: Stage 2 (fall 71%), 52-week high with trailing stop, Qullamaggie breakout, gap-up buying (-11.6%), RSI-2, four Connors dips, ETF shop, ETF dip,
+  weekly Supertrend on sectors, ETF rotation, 20-day breakout on four assets, waiting for dips instead of a SIP.

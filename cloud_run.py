@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 os.environ.setdefault("ORB_DATA_DIR", "cloud_state")
 
-from engine import alerts, autopilot, daily, follow, lab, race, stockbot, storage   # noqa: E402
+from engine import alerts, autopilot, daily, follow, lab, monthly, option45, prices, race, stockbot, storage   # noqa: E402
 
 
 def main() -> int:
@@ -66,6 +66,19 @@ def main() -> int:
             out.append("FAKE-MONEY " + line)
     except Exception as e:
         print("Stock Bot skipped today:", e)
+    try:                                                    # Turn of the month and Top 10, fake money
+        mv, msgs = monthly.run(stockbot.SHARED["p"], stockbot.SHARED["s"]); out += msgs
+        print(f"Turn of the month: {mv['turn']['pct']:+.2f}% after {mv['turn']['days']} days, holding: {mv['turn']['holding']}. Top 10: {mv['top']['pct']:+.2f}%, holds {len(mv['top']['open'])}. {mv['dates']}")
+    except Exception as e:
+        print("Monthly ideas skipped today:", e)
+    try:                                                    # 45-day Nifty strangle on NSE closing prices, fake money
+        got = prices.grab(["^NSEI", "^INDIAVIX"], period="6mo", auto_adjust=False)
+        for d in got.values():
+            d.index = d.index.tz_localize(None).normalize()
+        ov, msgs = option45.run(*(autopilot.completed(got[k])["close"] for k in ("^NSEI", "^INDIAVIX"))); out += msgs
+        print("45-day strangle: read up to", ov["last"], "open:", bool(ov["open"]), "finished:", ov["finished"], "rupees:", ov["rs"])
+    except Exception as e:
+        print("45-day strangle skipped today:", e)
     if today.weekday() == 4 and st.get("last_summary") != str(today.date()):         # Friday heartbeat so you know it is alive
         for s in st["strategies"]:
             out.append(f"Weekly paper summary: {s['market']} {s['strategy']} {s.get('return_pct', 0)}% vs just holding "
