@@ -36,6 +36,13 @@ def _url(d: date) -> str:
     return f"{BASE}/historical/DERIVATIVES/{d:%Y}/{mon}/fo{d:%d}{mon}{d:%Y}bhav.csv.zip"
 
 
+def _expiry(s: pd.Series) -> pd.Series:
+    """Most old files write 31-May-2012, a few write 31-May-12."""
+    s = s.astype(str).str.strip()
+    short = s.str.fullmatch(r"\d{1,2}-[A-Za-z]{3}-\d{2}")
+    return pd.to_datetime(s.where(~short, s.str[:-2] + "20" + s.str[-2:]), format="%d-%b-%Y")
+
+
 def _parse(raw: bytes, d: date, symbol: str) -> pd.DataFrame:
     z = zipfile.ZipFile(io.BytesIO(raw))
     t = pd.read_csv(z.open(z.namelist()[0]))
@@ -46,7 +53,7 @@ def _parse(raw: bytes, d: date, symbol: str) -> pd.DataFrame:
                             "spot": t["UndrlygPric"]})
     else:                                                         # old format (no spot column)
         t = t[(t["SYMBOL"] == symbol) & (t["INSTRUMENT"] == "OPTIDX")]
-        out = pd.DataFrame({"expiry": pd.to_datetime(t["EXPIRY_DT"], format="%d-%b-%Y"), "strike": t["STRIKE_PR"],
+        out = pd.DataFrame({"expiry": _expiry(t["EXPIRY_DT"]), "strike": t["STRIKE_PR"],
                             "type": t["OPTION_TYP"], "close": t["CLOSE"], "volume": t["CONTRACTS"],
                             "oi": t["OPEN_INT"], "spot": float("nan")})
     out.insert(0, "date", pd.Timestamp(d))
