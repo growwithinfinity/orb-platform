@@ -209,3 +209,10 @@ Rules were written before each test.
 - Overnight Nifty: 13.4 bp a night at the printed open in 2019-23, 8.5 bp at the 9:20 price, 2.8 bp in 2024-26. Costs are about 7 bp since futures STT went to 0.05%. Failed.
 - Protected Nifty (`research/protected_nifty.py`, real NSE closes, 69 monthly starts 2010-25): 9.3% a year, worst -5.7%, fixed 6.5%, Nifty with dividends 12.5%, t 0.7. Not a pass.
 - IPO high 11.6% a year, Supertrend + pivot -5.1%, smooth momentum 20.6%, volatility target worse everywhere, pre-holiday t 0.8. None added.
+
+## 2 January 2027: round 3, and "Can we use real money yet?"
+- `engine/ready.py`, `/api/ready`, on the Home page: 120 market days, enough finished trades, profit after costs, not worse than the market, fall inside the old worst fall. Marks fixed before any result.
+- Weekly expiry straddle (`research/expiry_straddle.py`, real NSE closes, Feb 2019-Oct 2026): sold 1 day before expiry, 402 weeks, +0.039% of Nifty after costs, t 1.2, worst week -6.6%;
+  with options bought 2% away: -0.001%, t -0.1, won 56%. 2, 3 and 4 days before: -0.005%, -0.037%, -0.038%. Failed.
+- Top 250, monthly: 20 calmest 8.8%, 10 closest to the one-year high 10.2%, momentum + calm 13.5%, Top 10 21.0%. Keep while in the top 15/20/25/30, five change days, after tax and with parked money:
+  18.3/17.7/16.8/16.2% against 17.6%. Not better by the rule written before. Live bots unchanged.

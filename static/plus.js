@@ -275,3 +275,15 @@ async function mOld() {
   } catch (e) { err(e); }
 }
 PLUS.month = () => { mGo(); if (!$("mTube").innerHTML) mOld(); };
+
+/* ---------- Home: can we use real money yet? ---------- */
+const readyGo = async () => {
+  try { const r = await api("/api/ready"), word = {wait: "Not yet", no: "No, a check failed", stop: "Stop, it fell too much", ready: "All checks met"};
+    $("readyOut").innerHTML = !r.ideas.length ? '<p class="hint">The fake-money results show here after the next daily run.</p>' :
+      box(r.ready.length ? "ok2" : "warn", r.ready.length ? `<b>All checks are met for: ${r.ready.map(esc).join(", ")}.</b> That is not a promise of profit. If you start, use a small amount you can afford to lose.` :
+        `<b>Not yet.</b> Every idea must first do well for ${r.need} market days with fake money.` + (r.earliest ? ` The earliest date is <b>${new Date(r.earliest + "T00:00").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"})}</b>.` : "")) +
+      r.ideas.map(x => `<details class="lrn"><summary><b>${esc(x.name)}</b>: ${word[x.state]}. Day ${x.days} of ${r.need}</summary>` + x.checks.map(c => `<p style="margin:6px 0"><span class="${c[1] ? "pos" : ""}">${c[1] ? "✓ Yes" : "Not yet"}</span>: ${esc(c[0])} <small style="color:var(--mute)">(${esc(c[2])})</small></p>`).join("") + "</details>").join("");
+  } catch (e) { $("readyOut").innerHTML = '<p class="hint">Could not load this now. Try again in a few minutes.</p>'; }
+};
+PLUS.home = readyGo;
+readyGo();
