@@ -9,7 +9,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,12 +17,12 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python research/option45.py
+      - run: python research/option45_days.py
       - name: Save the result
         run: |
           git config user.name "autopilot"
           git config user.email "autopilot@users.noreply.github.com"
-          git add cloud_state/option45.json
+          git add cloud_state/option45_days.json
           git commit -m "option test on real NSE prices"
           git pull --rebase
           git push
