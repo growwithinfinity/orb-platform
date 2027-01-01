@@ -199,3 +199,13 @@ Rules were written before each test. Stocks: all NSE companies with dead ones, 2
 - 45-day short strangle on real NSE closes 2011-26 (GitHub job `research.yml`): day 45 +0.34% a trade, t 3.6, but days 55, 52, 49, 43, 40, 37, 35 gave t 1.7, 0.8, 1.1, 2.0, 1.2, 1.1, -0.6. Failed.
 - Failed or not better: Stage 2 (fall 71%), 52-week high with trailing stop, Qullamaggie breakout, gap-up buying (-11.6%), RSI-2, four Connors dips, ETF shop, ETF dip,
   weekly Supertrend on sectors, ETF rotation, 20-day breakout on four assets, waiting for dips instead of a SIP.
+
+## 2 January 2027: YouTube round 2, 32 more searches, about 25 more transcripts
+Rules were written before each test.
+- Idle money in a fund at 5.5% a year: Stock Bot 18.0 to 20.3% (after 20% tax 14.7 to 16.9), Top 10 21.0 to 23.5% (out of the market 37% of the time), turn of the month 9.5 to 13.5%.
+  Mixes, Apr 2011-Oct 2026: half and half 18.6% / fall 19%, three parts 16.1% / 14%, all four 17.6% / 14%. Direct and regular fund NAVs: arbitrage 7.4, 4.7, 6.9% and liquid 8.0, 4.7, 6.8% a year (2013-18, 2019-22, 2023-26).
+- Tender buybacks 2024-Oct 2026, 51 deals with published small-holder acceptance, bought the day before the record date: +1.57% a deal, t 1.7, halves -0.4 / +3.5%, and -0.1% with 30% less acceptance. Not a pass.
+  The shares not taken fell 4.1% against Nifty in 16 days (t -3.6), and 3.2% in 50 older deals of 2021-23 (t -2.9). Tools: "Buyback check".
+- Overnight Nifty: 13.4 bp a night at the printed open in 2019-23, 8.5 bp at the 9:20 price, 2.8 bp in 2024-26. Costs are about 7 bp since futures STT went to 0.05%. Failed.
+- Protected Nifty (`research/protected_nifty.py`, real NSE closes, 69 monthly starts 2010-25): 9.3% a year, worst -5.7%, fixed 6.5%, Nifty with dividends 12.5%, t 0.7. Not a pass.
+- IPO high 11.6% a year, Supertrend + pivot -5.1%, smooth momentum 20.6%, volatility target worse everywhere, pre-holiday t 0.8. None added.

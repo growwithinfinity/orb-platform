@@ -259,6 +259,17 @@
       </div><div id="tLuckOut" aria-live="polite"></div>
     </section>
     <section class="card">
+      <h2>Buyback check</h2>
+      <p class="hint">A company sometimes buys its own shares back at a higher price, but it takes only a part of your shares. The rest usually fall after the record date. This shows how many must be taken before you make money.</p>
+      <div class="row">
+        <div><label for="bbNow">Price now (₹)</label><input id="bbNow" type="number" step="any" style="width:120px"></div>
+        <div><label for="bbBuy">Buyback price (₹)</label><input id="bbBuy" type="number" step="any" style="width:130px"></div>
+        <div><label for="bbAcc">Shares taken, your guess (%)</label><input id="bbAcc" type="number" step="any" value="35" style="width:170px"></div>
+        <div><label for="bbFall">Fall in the rest (%)</label><input id="bbFall" type="number" step="any" value="4" style="width:140px"></div>
+        <button onclick="tBuyback()">Check</button>
+      </div><div id="tBbOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
       <h2>Company score</h2>
       <p class="hint">Five checks for a stock you want to hold for weeks. It can stop a bad buy. It cannot start a trade. We could not test it on old results.</p>
       <div class="row">
@@ -455,6 +466,16 @@
       <div id="mOptOld"></div>
     </section>
     <section class="card">
+      <h2>Do not let free money sleep</h2>
+      <p class="hint">The ideas stay out of the market for long periods. If that money sits in a liquid fund or an arbitrage fund, it earns while it waits. This is the one new change that clearly helped every idea.</p>
+      <div class="scroll"><table class="tight"><thead><tr><th>Idea, old prices</th><th>Money sleeping</th><th>In a fund at 5.5%</th></tr></thead><tbody>
+        <tr><td><b>Stock Bot</b></td><td>18.0% a year</td><td class="pos">20.3% a year</td></tr>
+        <tr><td><b>Top 10</b></td><td>21.0% a year</td><td class="pos">23.5% a year</td></tr>
+        <tr><td><b>Turn of the month</b></td><td>9.5% a year</td><td class="pos">13.5% a year</td></tr>
+      </tbody></table></div>
+      <p class="hint" style="margin-top:10px">Before tax. In real life about 50 arbitrage funds made 6.9% a year and about 85 liquid funds 6.8% a year in 2023 to 2026, but both made only 4.7% in 2019 to 2022. Worst fall was under 1%. Small, but it does not depend on guessing the market. It is not a bank deposit and is not guaranteed.</p>
+    </section>
+    <section class="card">
       <h2>Three parts together</h2>
       <p class="hint">One third each: Stock Bot, Nifty + gold + US funds, and turn of the month. Old prices, April 2011 to October 2026, costs counted, before tax. Money not in use earns 6% a year in a liquid fund in the turn of the month part.</p>
       <div class="scroll"><table class="tight"><thead><tr><th>Money in</th><th>A year</th><th>Worst fall</th><th>Worst 1 year</th></tr></thead><tbody>
@@ -467,7 +488,7 @@
     </section>
     <section class="card">
       <h2>What we tested from YouTube</h2>
-      <p class="hint">We listed 998 trading videos and read the words of about 40, including the most watched Indian channels. These had rules clear enough to test.</p>
+      <p class="hint">We listed more than 1,000 trading videos and read the words of about 65, including the most watched Indian channels. These had rules clear enough to test.</p>
       <div class="scroll" id="mTube"></div>
     </section>
   </div>
