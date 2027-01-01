@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from statistics import NormalDist
 
 import numpy as np
 import pandas as pd
@@ -86,13 +87,16 @@ def price_volume(df: pd.DataFrame, n: int = 10) -> str | None:
             (0, 1): "price down, volume up: selling is strong", (0, 0): "price down, volume down: selling may be getting weak"}[(int(up), int(more))]
 
 
-def luck_line(reward, trades, won) -> dict:
-    """Guide video 11. Win rate needed so that luck alone reaches it only about 2 times in 100."""
+def luck_line(reward, trades, won, versions=1) -> dict:
+    """Guide video 11. Win rate needed so that luck alone reaches it only about 2 times in 100.
+    KalmanFinance: every version you try makes luck easier, so the chance is divided by the number of versions."""
     reward, n, won = _pos("Reward", reward), int(_pos("Number of trades", trades)), int(float(won))
     if not 0 <= won <= n:
         raise ValueError("Won trades must be between 0 and the number of trades.")
     even = 1 / (reward + 1)
-    line = even + 2 * math.sqrt(even * (1 - even) / n)
+    k = int(_pos("Versions tried", versions or 1))
+    far = 2.0 if k == 1 else NormalDist().inv_cdf(1 - .0228 / k)
+    line = even + far * math.sqrt(even * (1 - even) / n)
     mine = won / n
     say = ("Too few trades. Use at least 100." if n < 100 else "Better than luck so far. Costs are not counted, so you need a little more." if mine > line else
            "This can still be only luck." if mine > even else "Below break-even. It loses money.")
@@ -194,6 +198,81 @@ def quantity(capital, risk_pct, entry, stop, lot=1, max_times=1.0) -> dict:
     else:
         out["say"] = f"Trade {qty:,} at most."
     return out
+
+
+def add_plan(capital, risk_pct, entry, stop, lot=1, parts=3) -> dict:
+    """Book PDF (Soros story): start with one part, add only when the price has moved one stop distance your way, and move every stop up with it."""
+    cap, pct, e, s0, lot, parts = _pos("Trading money", capital), _pos("Risk", risk_pct), _pos("Entry", entry), _pos("Stop", stop), int(_pos("Lot size", lot)), int(_pos("Parts", parts))
+    if pct > 2:
+        raise ValueError("Risk at most 2% of your money in total.")
+    if s0 >= e:
+        raise ValueError("The stop must be below the entry. This plan is for buying only.")
+    if not 2 <= parts <= 4:
+        raise ValueError("Use 2 to 4 parts.")
+    gap = e - s0
+    qty = math.floor(cap * pct / 100 / parts / (gap * lot) + 1e-9) * lot
+    rows = []
+    for i in range(1, parts + 1):
+        st = s0 + gap * (i - 1)
+        rows.append({"part": i, "buy": round(e + gap * (i - 1), 2), "stop": round(st, 2), "holding": qty * i, "if_hit": round(sum((st - e - gap * j) * qty for j in range(i)), 2)})
+    used = sum(r["buy"] for r in rows) * qty
+    return {"qty": qty, "rows": rows, "used": round(used, 2), "times": round(used / cap, 2), "fall10": round(used * .1, 2), "fall20": round(used * .2, 2),
+            "say": f"Buy {qty:,} each time. Never add to a losing trade." if qty else "Skip this trade. Your money is too small to split it into parts."}
+
+
+_N = NormalDist()
+
+
+def _bs(call: bool, s, k, t, v, r=.065):
+    d1 = (math.log(s / k) + (r + v * v / 2) * t) / (v * math.sqrt(t)); d2 = d1 - v * math.sqrt(t); z = k * math.exp(-r * t)
+    return s * _N.cdf(d1) - z * _N.cdf(d2) if call else z * _N.cdf(-d2) - s * _N.cdf(-d1)
+
+
+def option_time(kind, spot, strike, premium, days, qty=1) -> dict:
+    """KalmanFinance: three lines to see before buying an option. Loss per day if nothing moves, loss if fear falls, and the move needed."""
+    call, s, k, p, d, q = str(kind) != "put", _pos("Index or share price", spot), _pos("Strike", strike), _pos("Premium", premium), _pos("Days left", days), _pos("Quantity", qty)
+    t = d / 365
+    if not _bs(call, s, k, t, .01) < p < _bs(call, s, k, t, 3):
+        raise ValueError("This premium does not fit the price, strike and days. Please check them.")
+    lo, hi = .01, 3.0
+    for _ in range(60):
+        v = (lo + hi) / 2
+        lo, hi = (v, hi) if _bs(call, s, k, t, v) < p else (lo, v)
+    f = lambda left, vol: _bs(call, s, k, left / 365, vol) if left > 1e-6 else max(0.0, s - k if call else k - s)
+    week = [round((f(d - i, v)) * q, 2) for i in range(1, min(int(d), 7) + 1)]
+    be = k + p if call else k - p
+    move = (be / s - 1) * 100
+    day = v / math.sqrt(252) * 100
+    return {"iv": round(v * 100, 1), "per_day": round((p - f(max(d - 1, 0), v)) * q, 2), "per_day_pct": round((1 - f(max(d - 1, 0), v) / p) * 100, 1), "fear_falls": round((p - f(d, v * .8)) * q, 2),
+            "even": round(be, 2), "move": round(move, 2), "day_move": round(day, 2), "week": week, "paid": round(p * q, 2)}
+
+
+def cheap_growth(pe, growth) -> dict:
+    """Jim Slater: P/E divided by expected yearly profit growth."""
+    x = _pos("P/E", pe) / _pos("Growth", growth)
+    return {"peg": round(x, 2), "say": "Cheap for its growth, if the growth really comes." if x < .75 else "Not expensive, not cheap." if x <= 1.25 else "Expensive for its growth."}
+
+
+def magic_rank(text: str) -> dict:
+    """Joel Greenblatt: rank by ROCE and by EBIT / EV, add both ranks. One company a line: name, ROCE %, EBIT, EV. Banks are left out of this method."""
+    rows = []
+    for n, line in enumerate([x for x in str(text or "").splitlines() if x.strip()][:200], 1):
+        a = [x.strip() for x in line.split(",")]
+        try:
+            name, roce, ebit, ev = a[0], *(float(x) for x in a[1:4])
+            if not name or len(a) != 4 or not ev > 0 or not all(map(math.isfinite, (roce, ebit, ev))):
+                raise ValueError
+        except (ValueError, IndexError):
+            raise ValueError(f"Line {n} must be: name, ROCE, EBIT, EV. Do not put commas inside numbers.")
+        rows.append({"name": name[:40], "roce": roce, "yield": round(ebit / ev * 100, 2)})
+    if len(rows) < 2:
+        raise ValueError("Add at least two companies, one on each line.")
+    for key in ("roce", "yield"):
+        for r in rows:
+            r["r_" + key] = 1 + sum(x[key] > r[key] for x in rows)
+    for r in rows:
+        r["total"] = r["r_roce"] + r["r_yield"]
+    return {"rows": sorted(rows, key=lambda r: r["total"])}
 
 
 def day_range(close, vix, open_=None) -> dict:

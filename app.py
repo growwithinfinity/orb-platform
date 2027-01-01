@@ -900,7 +900,7 @@ def tools_quantity(body: dict = Body(default={})):
 
 @app.post("/api/tools/luck")
 def tools_luck(body: dict = Body(default={})):
-    return _bad(lambda: tools.luck_line(body["reward"], body["trades"], body["won"]))
+    return _bad(lambda: tools.luck_line(body["reward"], body["trades"], body["won"], body.get("versions") or 1))
 
 
 @app.post("/api/tools/bet")
@@ -948,6 +948,26 @@ def tools_last():
         return tools.last_close_and_vix()
     except Exception as e:
         raise HTTPException(502, str(e))
+
+
+@app.post("/api/tools/add_plan")
+def tools_add_plan(body: dict = Body(default={})):
+    return _bad(lambda: tools.add_plan(body.get("capital"), body.get("risk_pct"), body.get("entry"), body.get("stop"), body.get("lot") or 1, body.get("parts") or 3))
+
+
+@app.post("/api/tools/option_time")
+def tools_option_time(body: dict = Body(default={})):
+    return _bad(lambda: tools.option_time(body.get("kind"), body.get("spot"), body.get("strike"), body.get("premium"), body.get("days"), body.get("qty") or 1))
+
+
+@app.post("/api/tools/peg")
+def tools_peg(body: dict = Body(default={})):
+    return _bad(lambda: tools.cheap_growth(body.get("pe"), body.get("growth")))
+
+
+@app.post("/api/tools/magic")
+def tools_magic(body: dict = Body(default={})):
+    return _bad(lambda: tools.magic_rank(body.get("text")))
 
 
 @app.post("/api/tools/range")

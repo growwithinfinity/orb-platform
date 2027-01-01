@@ -216,3 +216,9 @@ Rules were written before each test.
   with options bought 2% away: -0.001%, t -0.1, won 56%. 2, 3 and 4 days before: -0.005%, -0.037%, -0.038%. Failed.
 - Top 250, monthly: 20 calmest 8.8%, 10 closest to the one-year high 10.2%, momentum + calm 13.5%, Top 10 21.0%. Keep while in the top 15/20/25/30, five change days, after tax and with parked money:
   18.3/17.7/16.8/16.2% against 17.6%. Not better by the rule written before. Live bots unchanged.
+
+## 2 January 2027: KalmanFinance (32 reels) and the book-reel PDF
+Six of the nine PDFs were the same files as on 1 January, and the algo and Apollo reels were already in. New here:
+- US fear gauge, VIX above VIX3M (`research/fear_gauge.py`, Yahoo, 2008-Jan 2027): next Nifty range 1.63x usual on 437 days against 1.07x on calm days; halves 1.41 / 1.94. Added to World light as AMBER. Direction not useful.
+- 20-day breakout with a trailing stop, top 200 NSE stocks with dead ones, 2006-Oct 2026, after costs, 11,412 trades: +0.096R, t by month 0.5. With weekly trend and volume +0.136R, t 1.2. Adding to winners (3 parts) +0.158R, t 1.2, won 23%. All lost since 2024 (-0.10 to -0.16R). Not added as a strategy.
+- Tools: "What time does to an option", "Add to a winning trade, safely", "Is the share cheap?" (PEG, magic formula, not tested), and "Luck or skill?" now counts versions tried.

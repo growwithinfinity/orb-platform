@@ -103,7 +103,7 @@
     </section>
     <section class="card">
       <h2>World light</h2>
-      <p class="hint">Looks for a sudden jump in India VIX or the dollar. After a jump, Nifty moved 26% to 45% more than normal the next day, in our test of 2009 to 2026. It does not say up or down.</p>
+      <p class="hint">Looks for a sudden jump in India VIX or the dollar. After a jump, Nifty moved 26% to 45% more than normal the next day, in our test of 2009 to 2026. It also checks if US traders are in panic. It does not say up or down.</p>
       <div class="row"><button onclick="wGo()">Check the light</button></div>
       <div id="wOut" style="margin-top:12px" aria-live="polite"></div>
     </section>
@@ -255,13 +255,38 @@
     </section>
     <section class="card">
       <h2>Luck or skill?</h2>
-      <p class="hint">Checks if your win rate is better than luck. Use your last 100 trades or more.</p>
+      <p class="hint">Checks if your win rate is better than luck. Use your last 100 trades or more. If you tried many settings and kept the best one, type how many: each try makes luck easier.</p>
       <div class="row">
         <div><label for="kRew">Average reward for each ₹1 risked</label><input id="kRew" type="number" step="any" value="2" style="width:150px"></div>
         <div><label for="kN">Number of trades</label><input id="kN" type="number" value="100" style="width:120px"></div>
         <div><label for="kWon">Trades won</label><input id="kWon" type="number" style="width:120px"></div>
+        <div><label for="kVer">Versions you tried</label><input id="kVer" type="number" value="1" style="width:130px"></div>
         <button onclick="tLuck()">Check</button>
       </div><div id="tLuckOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>What time does to an option</h2>
+      <p class="hint">Look at this before you buy an option. It shows what you lose each day if the price does not move, what you lose if fear falls, and how big a move you need.</p>
+      <div class="row">
+        <div><label for="otKind">Option</label><select id="otKind"><option value="call">Call</option><option value="put">Put</option></select></div>
+        <div><label for="otSpot">Price now</label><input id="otSpot" type="number" step="any" value="" style="width:130px"></div><div><label for="otK">Strike</label><input id="otK" type="number" step="any" value="" style="width:130px"></div><div><label for="otP">Premium</label><input id="otP" type="number" step="any" value="" style="width:130px"></div><div><label for="otD">Days left</label><input id="otD" type="number" step="any" value="" style="width:100px"></div><div><label for="otQ">Quantity</label><input id="otQ" type="number" step="any" value="65" style="width:100px"></div>
+        <button onclick="tOptTime()">Show</button>
+      </div><div id="tOtOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Add to a winning trade, safely</h2>
+      <p class="hint">Start with one small part. Add the next part only after the price has moved your way by one stop distance, and move every stop up too. The total loss stays inside your limit.</p>
+      <div class="row">
+        <div><label for="apCap">My trading money (₹)</label><input id="apCap" type="number" step="any" value="200000" style="width:150px"></div><div><label for="apPct">Most I can lose in all (%)</label><input id="apPct" type="number" step="any" value="1" style="width:150px"></div><div><label for="apE">Entry price</label><input id="apE" type="number" step="any" value="" style="width:130px"></div><div><label for="apS">Stop loss</label><input id="apS" type="number" step="any" value="" style="width:130px"></div><div><label for="apL">Lot size (1 for shares)</label><input id="apL" type="number" step="any" value="1" style="width:150px"></div><div><label for="apN">Parts (2 to 4)</label><input id="apN" type="number" step="any" value="3" style="width:120px"></div>
+        <button onclick="tAddPlan()">Make the plan</button>
+      </div><div id="tApOut" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h2>Is the share cheap?</h2>
+      <p class="hint">For long-term shares. First: P/E compared with yearly profit growth (Jim Slater). Second: good companies at a low price (Joel Greenblatt). We could not test these, because free data does not give the day a result was published.</p>
+      <div class="row"><div><label for="pgPe">P/E</label><input id="pgPe" type="number" step="any" value="" style="width:130px"></div><div><label for="pgG">Expected growth a year (%)</label><input id="pgG" type="number" step="any" value="" style="width:170px"></div><button onclick="tPeg()">Check</button></div><div id="tPgOut" aria-live="polite"></div>
+      <div style="margin-top:16px"><label for="mgText">Companies, one on each line: name, ROCE %, EBIT, EV (not banks)</label><textarea id="mgText" rows="4" style="width:100%" placeholder="Company A, 35, 1200, 15000"></textarea></div>
+      <div class="row" style="margin-top:8px"><button onclick="tMagic()">Rank them</button></div><div id="tMgOut" aria-live="polite"></div>
     </section>
     <section class="card">
       <h2>Buyback check</h2>
