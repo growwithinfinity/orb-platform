@@ -84,7 +84,7 @@ def turn_step(st: dict, close: pd.Series) -> None:
     for t, px in close[close.index > pd.Timestamp(st["last"])].items():
         d, px = t.date(), float(px)
         want = hold_after_close(d)
-        if want and not st["open"]:
+        if want and not st["open"] and d >= month_days(d.year, d.month)[-BEFORE]:      # never jump in late, in the new month
             st["units"], st["cash"] = st["cash"] * (1 - FUND_COST) / px, 0.0
             st["open"] = {"day": str(d), "price": px}
         elif not want and st["open"]:

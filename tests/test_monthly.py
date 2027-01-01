@@ -36,6 +36,11 @@ def test_turn_buys_and_sells_after_costs():
     assert len(st["curve"]) == n and st["units"] > 0                                # bought again on 22 February, no day counted twice
 
 
+def test_turn_never_joins_late():
+    st = M.new_turn("2027-01-01"); M.turn_step(st, pd.Series(100.0, [pd.Timestamp(x) for x in M.month_days(2027, 1)[:10]]))
+    assert st["open"] is None and not st["trades"] and len(st["curve"]) == 9
+
+
 def test_turn_survives_a_fund_split():
     days = [pd.Timestamp(x) for x in M.month_days(2027, 1)[-7:]]
     st = M.new_turn(str(days[0].date())); M.turn_step(st, pd.Series(200.0, days[:-1]))
