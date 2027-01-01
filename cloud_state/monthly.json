@@ -1,0 +1,34 @@
+{
+ "turn": {
+  "start": "2027-01-01",
+  "last": "2027-01-01",
+  "cash": 1000000.0,
+  "units": 0.0,
+  "curve": [],
+  "trades": [],
+  "open": null
+ },
+ "top": {
+  "start": "2027-01-01",
+  "last": "2027-01-01",
+  "cash": 1000000.0,
+  "open": {},
+  "want": [],
+  "curve": [],
+  "trades": [],
+  "base": 1.0061176753721228,
+  "good": false,
+  "list": [
+   "DIVISLAB",
+   "CUPID",
+   "LAURUSLABS",
+   "RATNAVEER",
+   "TFCILTD",
+   "SBC",
+   "SANSERA",
+   "ATHERENERG",
+   "WELCORP",
+   "PVRINOX"
+  ]
+ }
+}
