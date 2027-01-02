@@ -1,0 +1,28 @@
+{
+ "nifty": {
+  "id": "nifty",
+  "start": "2027-01-01",
+  "base": 25293.150390625,
+  "last": "2027-01-01 15:15:00",
+  "rule": 0,
+  "next": null,
+  "cash": 500000.0,
+  "units": 0.0,
+  "open": null,
+  "curve": [],
+  "trades": []
+ },
+ "bank": {
+  "id": "bank",
+  "start": "2027-01-01",
+  "base": 62864.5,
+  "last": "2027-01-01 15:15:00",
+  "rule": 0,
+  "next": null,
+  "cash": 500000.0,
+  "units": 0.0,
+  "open": null,
+  "curve": [],
+  "trades": []
+ }
+}
