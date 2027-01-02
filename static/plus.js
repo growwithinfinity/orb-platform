@@ -257,7 +257,20 @@ function tBuyback() {
 /* ---------- Monthly ideas, fake money ---------- */
 const mBox = (v, name) => box("warn", v.days < 120 ? `Too early to judge: ${v.days} of at least 120 market days.` : `${v.days} market days done.`) +
   `<div class="grid" style="margin-top:12px">${metric("Fake money now", rs(v.money), cls(v.pct))}${metric("Result", pc(v.pct), cls(v.pct))}${metric(name, pc(v.market_pct), cls(v.market_pct || 0))}${metric("Worst fall", v.fall + "%")}</div>`;
+async function bandNow() {
+  $("bandNow").innerHTML = '<div class="loading">Reading the prices...</div>';
+  try { const r = await api("/api/band/now"); $("bandNow").innerHTML = r.rows.map(x => box(x.hold ? "ok2" : "warn", `<b>${esc(x.name)}: ${x.hold ? "the rule is holding" : "the rule is out"}.</b> Price ${fmt(x.price)} at ${esc(x.at)}. ` + (x.hold ? `It sells if a candle closes under ${fmt(x.middle)}.` : `It buys if a candle closes above ${fmt(x.upper)}.`))).join("") +
+    '<p class="hint" style="margin-top:8px">If the rule is already holding, do not jump in late. Wait for the next fresh signal. Prices can be a few minutes late. Fake money only for now.</p>'; } catch (e) { $("bandNow").innerHTML = ""; err(e); }
+}
+async function bandGo() {
+  try { const b = await api("/api/band");
+    $("mBand").innerHTML = !b.started ? '<p class="hint">The fake-money test starts after the next daily run.</p>' : mBox(b, "Just holding Nifty") +
+      (b.open.length ? "<h3>Holding now</h3>" + b.open.map(x => `<p>${esc(x.market)}: bought at ${fmt(x.price)}, last price ${fmt(x.now)}</p>`).join("") : '<p class="hint" style="margin-top:10px">No open trade. It waits for a fresh signal.</p>') +
+      (b.trades.length ? "<div class=\"scroll\" style=\"margin-top:10px\">" + tblL(["*Market", "Result", "Bought", "At", "Sold", "At"], b.trades.map(x => `<tr><td class="l">${esc(x.market)}</td><td class="${cls(x.pct)}">${pc(x.pct)}</td><td>${x.bought.slice(0, 16)}</td><td>${fmt(x.entry)}</td><td>${x.sold.slice(0, 16)}</td><td>${fmt(x.exit)}</td></tr>`)) + "</div>" : "");
+  } catch (e) { $("mBand").innerHTML = ""; err(e); }
+}
 async function mGo() {
+  bandGo();
   $("mTurn").innerHTML = '<div class="loading">Loading...</div>';
   try { const r = await api("/api/monthly"), d = r.dates, t = r.turn;
     $("mTurn").innerHTML = box(d.action ? "ok2" : "warn", d.action === "buy" ? "<b>Today is the buy day.</b> Fake money only for now." : d.action === "sell" ? "<b>Today is the sell day.</b>" :
@@ -278,6 +291,7 @@ async function mGo() {
 async function mOld() {
   try { const r = await api("/static/monthly.json"), part = (x, name, years, note) => `<h3>On old prices, ${years}</h3><div class="grid">${metric("Profit a year", x.bot[0] + "%", "pos")}${metric(name, x.market[0] + "%")}${metric("Worst fall", x.bot[1] + "%", "neg")}${metric(name + " fell", x.market[1] + "%", "neg")}</div><p style="margin:14px 0 4px">Growth of ₹1 before tax: idea (green), ${name.toLowerCase()} (dashed)</p>${labSpark(x.curve, x.market_curve)}` + box("warn", note) +
       `<details class="lrn"><summary>Year by year</summary><div class="scroll">` + tbl(["Year", "Idea", name], [...x.years].reverse().map(y => `<tr><td>${y[0]}</td><td class="${cls(y[1])}">${pc(y[1])}</td><td class="${cls(y[2])}">${pc(y[2])}</td></tr>`)) + "</div></details>";
+    $("mBandOld").innerHTML = part(r.band, "Holding Nifty", "2012 to 2026", "<b>It makes a little less than holding Nifty, but falls much less.</b> It passed on old years we had never used, but only just. In 2024 to 2026 it made 3.8% a year. Costs of 0.1% a trade are counted. Money that waits can earn in a liquid fund: with that, 13.1% a year.");
     $("mTurnOld").innerHTML = part(r.turn, "Holding Nifty", "1996 to 2026", "<b>Not proven for the future.</b> It was strong for 28 years, but made almost nothing in 2024, 2025 and 2026. Money kept in a liquid fund on the other days can add about 4% a year. That is not counted here.");
     $("mTopOld").innerHTML = part(r.top, "Average stock", "2006 to 2026", "<b>Big falls are normal here.</b> It once fell 41% and lost money in several years. When we changed the stocks on other days of the month, it made 15.7% to 19% a year, so expect less than the number above.");
     $("mSmallOld").innerHTML = part(r.small, "Average stock", "2006 to 2026", "<b>Smaller companies are harder to buy and sell.</b> We counted 0.5% cost on each side. With 1% it made 18% a year, not 22.8%. When we changed the stocks on other days of the month, it made 17% to 23% and fell up to 44%. Expect less than the number above.");

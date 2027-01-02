@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from engine import data as D
-from engine import analysis, autopilot, budget, daily, follow, guard, journal, keep, lab, login, monthly, option45, orderblock, orderflow, news, options_lab, orbscan, race, ready, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist, world
+from engine import analysis, autopilot, band, budget, daily, follow, guard, journal, keep, lab, login, monthly, option45, orderblock, orderflow, news, options_lab, orbscan, race, ready, scanner, setup_lab, stockbot, storage, store, tools, upstox, watchlist, world
 from engine import alerts as alerts_mod
 from engine.alerts import Notifier
 from engine.backtest import run_backtest
@@ -407,12 +407,34 @@ def monthly_state():
     return {**monthly.view(st), "strangle": option45.view({} if off else _cloud_file(option45.FILE) or {}), "mix": None if off else monthly.mix3(_cloud_file(stockbot.FILE) or {}, _cloud_file("race.json") or {}, st)}
 
 
+@app.get("/api/band")
+def band_state():
+    """Trend Band: the fake-money result from the daily run."""
+    return band.view({} if os.getenv("ORB_NO_CLOUD") else _cloud_file(band.FILE) or {})
+
+
+@app.get("/api/band/now")
+def band_now():
+    """What the Trend Band rule says at the last finished 15-minute candle. Prices are asked from Yahoo at most every 2 minutes."""
+    import time
+    at, rows = CLOUD.get("band_now", (0.0, None))
+    if time.time() - at > 120 or not rows:
+        try:
+            rows = band.now_state()
+        except Exception as e:
+            raise HTTPException(502, "No price came from Yahoo. Try again in a few minutes.") from e
+        if not rows:
+            raise HTTPException(502, "No price came from Yahoo. Try again in a few minutes.")
+        CLOUD["band_now"] = (time.time(), rows)
+    return {"rows": rows}
+
+
 @app.get("/api/ready")
 def ready_state():
     """Can we use real money yet? Reads the same daily result files."""
     if os.getenv("ORB_NO_CLOUD"):
-        return ready.view({}, {}, {})
-    return ready.view(_cloud_file(stockbot.FILE) or {}, _cloud_file("race.json") or {}, _cloud_file(monthly.FILE) or {})
+        return ready.view({}, {}, {}, {})
+    return ready.view(_cloud_file(stockbot.FILE) or {}, _cloud_file("race.json") or {}, _cloud_file(monthly.FILE) or {}, _cloud_file(band.FILE) or {})
 
 
 def _cloud_race() -> dict | None:

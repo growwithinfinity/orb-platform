@@ -230,3 +230,12 @@ Rules written first (ten tests), then the two leads attacked.
 - Delivery 20 (highest 20-day delivery share in an up-trend): 15.8%, fall 21%, t 2.67, change on day 15 10.9%. Not kept. Delivery did not improve Top 10 or Small 20.
 - Failed: same-month seasonality 3.3%, one-year low -13.4%, breadth filter 16-17% (100-day rule is better), delivery jump 9.6%, Turnaround Tuesday +0.04% before 0.06% cost, VIX jump no edge (27 cases), sector top 3 6.8% against 7.7% for all, breadth swing t 0.3.
 - Noise-area intraday momentum (Zarattini and others), 5-minute prices, 0.07% a round trip: Nifty +9.8% a year before, -8.4% after costs (2,344 trades); Bank Nifty +0.9% / -17.3%. Failed.
+
+## 2 January 2027 (night): reading the video screen, and Trend Band
+Videos can be paused and the picture read, so rules that are only on the chart are no longer lost.
+- **Trend Band** (`engine/band.py`): 15-minute candles, Bollinger 200 / 1 deviation, buy above the upper line, leave under the average, trade at the close of the next candle, half Nifty half Bank Nifty, 0.1% a round trip.
+  2012-Jun 2026: 10.1% a year, fall 13%; with idle money at 5.5% 13.1%, fall 12%; holding Nifty 11.8% (no dividends), fall 38%. 2024-26 3.8%. About 45 trades a year, 48% of the time in the market.
+  First test 2017-26 Nifty t 3.5, Bank Nifty t 2.0. Two of the marks written before failed: 98.0% and 90.0% of random time shifts beaten (mark 99%), and the same idea on daily candles 1996-2016 was no better than chance.
+  Decider on unused years, rule written first: Nifty 2012-Mar 2017 11.4% a year, t 2.74, beats 96.4%; Bank Nifty 2012-Jan 2021 13.1%, t 2.69, beats 95.0%. Near-month futures: 6.7% and 10.7% (before interest on the money). Nifty futures 2008-11 -0.5%. A narrow pass, so fake money only.
+- 8/9/20/21 EMA + RSI 60 + Bollinger stop, 15 minutes: 7.4% at 0.07%, -3.2% at 0.15%, Nifty futures 2012-17 -0.8%. Failed.
+- Top 10 variants after tax: strength divided by volatility better on 20 of 20 change days (+1.3% a year, monthly t 1.0, worse since 2022), live rule unchanged; four change days 19.4% / fall 38%, 3-6-12 month mix, 5 or 15 stocks and a 20% stop not better.

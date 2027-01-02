@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 os.environ.setdefault("ORB_DATA_DIR", "cloud_state")
 
-from engine import alerts, autopilot, daily, follow, lab, monthly, option45, prices, race, stockbot, storage   # noqa: E402
+from engine import alerts, autopilot, band, daily, follow, lab, monthly, option45, prices, race, stockbot, storage   # noqa: E402
 
 
 def main() -> int:
@@ -71,6 +71,11 @@ def main() -> int:
         print(f"Turn of the month: {mv['turn']['pct']:+.2f}% after {mv['turn']['days']} days, holding: {mv['turn']['holding']}. Top 10: {mv['top']['pct']:+.2f}%, holds {len(mv['top']['open'])}. {mv['dates']}")
     except Exception as e:
         print("Monthly ideas skipped today:", e)
+    try:                                                    # Trend Band on 15-minute candles, fake money
+        nv, msgs = band.run(); out += msgs
+        print("Trend Band:", {k: nv.get(k) for k in ("start", "last", "days", "pct", "finished", "open")})
+    except Exception as e:
+        print("Trend Band skipped today:", e)
     try:                                                    # 45-day Nifty strangle on NSE closing prices, fake money
         got = prices.grab(["^NSEI", "^INDIAVIX"], period="6mo", auto_adjust=False)
         for d in got.values():

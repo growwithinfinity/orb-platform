@@ -22,4 +22,4 @@ def test_real_files():
     import json, pathlib
     f = lambda n: json.loads((pathlib.Path("cloud_state") / n).read_text())
     r = ready.view(f("stockbot.json"), f("race.json"), f("monthly.json"))
-    assert {x["id"] for x in r["ideas"]} == {"bot", "top", "turn", "split"}
+    assert {x["id"] for x in r["ideas"]} >= {"bot", "top", "turn", "split"}

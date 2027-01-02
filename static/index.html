@@ -477,6 +477,14 @@
 
   <div class="page" id="p-month">
     <section class="card">
+      <h2>Trend Band <span class="badge up">PAPER MONEY ONLY</span></h2>
+      <p class="hint">New on 2 January 2027. Nifty and Bank Nifty, half the money each, buying only. Buy when a 15-minute candle closes above the upper line. Sell when a candle closes under the middle line. It trades about 45 times a year and is out of the market about half the time.</p>
+      <div class="row"><button onclick="bandNow()">What does the rule say now?</button></div>
+      <div id="bandNow" style="margin-top:12px" aria-live="polite"></div>
+      <div id="mBand"></div>
+      <div id="mBandOld"></div>
+    </section>
+    <section class="card">
       <h2>Turn of the month <span class="badge up">PAPER MONEY ONLY</span></h2>
       <p class="hint">Hold Nifty for only about 8 market days each month. Buy near 3:20 pm on the 5th last market day. Sell near 3:20 pm on the 3rd market day of the next month. On other days stay out.</p>
       <div class="row"><button onclick="mGo()">Refresh</button></div>
@@ -524,7 +532,7 @@
     </section>
     <section class="card">
       <h2>What we tested from YouTube</h2>
-      <p class="hint">We listed more than 1,000 trading videos and read the main spoken words of about 190, including the most watched Indian channels. These had rules clear enough to test.</p>
+      <p class="hint">We listed more than 1,000 trading videos and read the main spoken words of about 190 and looked at the screen of some, including the most watched Indian channels. These had rules clear enough to test.</p>
       <div class="scroll" id="mTube"></div>
     </section>
   </div>

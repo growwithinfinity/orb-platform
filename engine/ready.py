@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from engine import monthly, stockbot
+from engine import band, monthly, stockbot
 
 DAYS = 120
 # name, finished trades needed, worst fall on old prices (%)
-IDEAS = {"bot": ("Stock Bot", 20, 24), "top": ("Top 10", 20, 41), "small": ("Small 20", 20, 34), "turn": ("Turn of the month", 5, 26), "split": ("Nifty + gold + US funds", 0, 22)}
+IDEAS = {"band": ("Trend Band", 20, 14), "bot": ("Stock Bot", 20, 24), "top": ("Top 10", 20, 41), "small": ("Small 20", 20, 34), "turn": ("Turn of the month", 5, 26), "split": ("Nifty + gold + US funds", 0, 22)}
 
 
 def after(d: date, n: int) -> str:
@@ -35,7 +35,7 @@ def one(key: str, days: int, pct: float, market: float | None, fall: float, fini
     return {"id": key, "name": name, "state": state, "checks": checks, "days": days, "earliest": after(date.fromisoformat(last), DAYS - days) if days < DAYS else None}
 
 
-def view(bot: dict, race: dict, month: dict) -> dict:
+def view(bot: dict, race: dict, month: dict, bands: dict | None = None) -> dict:
     out = []
     b = stockbot.view(bot or {})
     if b.get("started"):
@@ -44,6 +44,9 @@ def view(bot: dict, race: dict, month: dict) -> dict:
     for k in ("top", "small", "turn"):
         if m[k]:
             out.append(one(k, m[k]["days"], m[k]["pct"], m[k]["market_pct"], m[k]["fall"], m[k]["finished"], m[k]["last"]))
+    n = band.view(bands or {})
+    if n["started"]:
+        out.append(one("band", n["days"], n["pct"], n["market_pct"], n["fall"], n["finished"], n["last"]))
     s = next((r for r in (race or {}).get("racers", []) if r["id"] == "split"), None)
     if s and s["curve"]:
         out.append(one("split", len(s["curve"]), round((s["equity"] / race["capital"] - 1) * 100, 2), None, s["worst_fall_pct"], 0, s["curve"][-1][0]))
