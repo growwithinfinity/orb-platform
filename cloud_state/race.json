@@ -1,20 +1,20 @@
 {
  "capital": 1000000.0,
  "start": "2026-12-24",
- "last": "2026-12-31",
+ "last": "2027-01-01",
  "note": "",
  "racers": [
   {
    "id": "split",
    "name": "Nifty + gold + US split",
    "what": "Money in three funds. Calmer funds get more. Changes once a month.",
-   "equity": 990417.0745659898,
+   "equity": 998584.493158694,
    "peak": 1000000.0,
    "worst_fall_pct": 1.11,
    "weights": {
-    "NIFTY": 0.44418403462963785,
-    "GOLD": 0.2964769061317627,
-    "US": 0.25933905923859946
+    "NIFTY": 0.4433665493398928,
+    "GOLD": 0.2990318608698221,
+    "US": 0.25760158979028525
    },
    "curve": [
     [
@@ -32,6 +32,10 @@
     [
      "2026-12-31",
      990417.07
+    ],
+    [
+     "2027-01-01",
+     998584.49
     ]
    ],
    "trades": [
@@ -43,6 +47,15 @@
       "US": 26.2
      },
      "traded_pct": 100.0
+    },
+    {
+     "date": "2027-01-01",
+     "to": {
+      "NIFTY": 44.3,
+      "GOLD": 29.9,
+      "US": 25.8
+     },
+     "traded_pct": 1.1
     }
    ]
   },
@@ -50,14 +63,14 @@
    "id": "safer",
    "name": "Safer split",
    "what": "Same three funds, but moves a fund's money to cash while that fund is falling. Changes once a month. Cash earns nothing here. An experiment: smaller falls, usually less profit.",
-   "equity": 995895.8003547671,
-   "peak": 1000000.0,
+   "equity": 1000110.8436660817,
+   "peak": 1000110.8436660817,
    "worst_fall_pct": 0.51,
    "weights": {
-    "NIFTY": 0.3315728614996563,
+    "NIFTY": 0.33252491200491957,
     "GOLD": 0.0,
-    "US": 0.12906031024140688,
-    "CASH": 0.5393668282589368
+    "US": 0.12880079489514262,
+    "CASH": 0.5386742930999378
    },
    "curve": [
     [
@@ -75,6 +88,10 @@
     [
      "2026-12-31",
      995895.8
+    ],
+    [
+     "2027-01-01",
+     1000110.84
     ]
    ],
    "trades": [
@@ -87,6 +104,16 @@
       "CASH": 53.8
      },
      "traded_pct": 46.2
+    },
+    {
+     "date": "2027-01-01",
+     "to": {
+      "NIFTY": 33.3,
+      "GOLD": 0.0,
+      "US": 12.9,
+      "CASH": 53.9
+     },
+     "traded_pct": 0.4
     }
    ]
   },
@@ -94,7 +121,7 @@
    "id": "momentum",
    "name": "Autopilot rule",
    "what": "Owns Nifty only while Nifty is higher than 63 trading days ago.",
-   "equity": 995458.9365679248,
+   "equity": 999605.8604226919,
    "peak": 1000000.0,
    "worst_fall_pct": 1.17,
    "weights": {
@@ -116,6 +143,10 @@
     [
      "2026-12-31",
      995458.94
+    ],
+    [
+     "2027-01-01",
+     999605.86
     ]
    ],
    "trades": [
@@ -132,7 +163,7 @@
    "id": "hold",
    "name": "Just hold Nifty",
    "what": "Buys Nifty once and does nothing. The one to beat.",
-   "equity": 995458.9365679248,
+   "equity": 999605.8604226919,
    "peak": 1000000.0,
    "worst_fall_pct": 1.17,
    "weights": {
@@ -154,6 +185,10 @@
     [
      "2026-12-31",
      995458.94
+    ],
+    [
+     "2027-01-01",
+     999605.86
     ]
    ],
    "trades": [
@@ -167,16 +202,16 @@
    ]
   }
  ],
- "last_run": "2027-01-01T23:50:35+05:30",
+ "last_run": "2027-01-02T17:14:26+05:30",
  "price_check": {
   "bad": [],
   "seen": {
-   "NIFTY": "2026-12-31",
-   "GOLD": "2026-12-31",
-   "US": "2026-12-31",
-   "IDX": "2026-12-31"
+   "NIFTY": "2027-01-01",
+   "GOLD": "2027-01-01",
+   "US": "2027-01-01",
+   "IDX": "2027-01-01"
   },
   "errors": {},
-  "text": "Prices for 2026-12-31 double-checked with NSE: Nifty fund, gold fund, US fund, Nifty index OK."
+  "text": "Prices for 2027-01-01 double-checked with NSE: Nifty fund, gold fund, US fund, Nifty index OK."
  }
 }

@@ -30,5 +30,38 @@
    "WELCORP",
    "PVRINOX"
   ]
+ },
+ "small": {
+  "start": "2027-01-01",
+  "last": "2027-01-01",
+  "cash": 1000000.0,
+  "open": {},
+  "want": [],
+  "curve": [],
+  "trades": [],
+  "base": 1.0061176753721228,
+  "good": false,
+  "list": [
+   "RAYMOND",
+   "SHREEJISPG",
+   "FILATEX",
+   "GCSL",
+   "SHILPAMED",
+   "RUBICON",
+   "DIACABS",
+   "ANANDRATHI",
+   "WELSPUNLIV",
+   "NEOGEN",
+   "SSWL",
+   "THELEELA",
+   "AETHER",
+   "GMMPFAUDLR",
+   "SHYAMMETL",
+   "SUDEEPPHRM",
+   "CYIENTDLM",
+   "UNIMECH",
+   "STYLEBAAZA",
+   "KMEW"
+  ]
  }
 }
