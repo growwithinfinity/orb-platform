@@ -11,7 +11,7 @@ from engine import monthly, stockbot
 
 DAYS = 120
 # name, finished trades needed, worst fall on old prices (%)
-IDEAS = {"bot": ("Stock Bot", 20, 24), "top": ("Top 10", 20, 41), "turn": ("Turn of the month", 5, 26), "split": ("Nifty + gold + US funds", 0, 22)}
+IDEAS = {"bot": ("Stock Bot", 20, 24), "top": ("Top 10", 20, 41), "small": ("Small 20", 20, 34), "turn": ("Turn of the month", 5, 26), "split": ("Nifty + gold + US funds", 0, 22)}
 
 
 def after(d: date, n: int) -> str:
@@ -41,7 +41,7 @@ def view(bot: dict, race: dict, month: dict) -> dict:
     if b.get("started"):
         out.append(one("bot", b["days"], b["pct"], b["market_pct"], b["fall"], b["finished"], b["last"]))
     m = monthly.view(month or {})
-    for k in ("top", "turn"):
+    for k in ("top", "small", "turn"):
         if m[k]:
             out.append(one(k, m[k]["days"], m[k]["pct"], m[k]["market_pct"], m[k]["fall"], m[k]["finished"], m[k]["last"]))
     s = next((r for r in (race or {}).get("racers", []) if r["id"] == "split"), None)

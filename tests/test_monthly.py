@@ -88,3 +88,17 @@ def test_mix3():
 
 def test_old_expiry_format():
     assert list(nse_fo._expiry(pd.Series(["31-May-12", "28-Jun-2012"]))) == [pd.Timestamp("2012-05-31"), pd.Timestamp("2012-06-28")]
+
+
+def test_small_uses_only_its_own_places(monkeypatch):
+    p = panels(k=40); s = stockbot.study(p)
+    monkeypatch.setitem(M.RULES, "small", (5, 10, 25, .005, "Small 20"))
+    w = M.choose(p["close"], s, "small"); i = p["close"].index
+    seen = [(d, k) for d in i[300:] for k in M.target(w, d)]
+    assert seen and all(10 < s["rank"].loc[d, k] <= 25 for d, k in seen) and max(len(M.target(w, d)) for d in i) <= 5
+    st = M.new_top(str(i[300].date()), M.target(w, i[300])); M.top_step(st, p, s, w)
+    assert st["trades"] and len(st["open"]) <= 5 and st["cash"] >= -1e-6 and "Small 20" in st["trades"][0]["why"]
+
+
+def test_old_file_without_small_still_opens():
+    assert M.view({"top": {**M.new_top("2027-01-01", []), "base": 1.0}})["small"] is None

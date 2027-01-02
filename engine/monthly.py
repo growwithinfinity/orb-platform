@@ -4,6 +4,8 @@
    Source: published studies since 1987 and Zerodha's "The Long & The Short" ep. 15. Our test: Nifty 1996 to 2026.
 2. Top 10: on the last trading day of each month pick the 10 strongest of the 250 most traded stocks in an up-trend, buy at the next open.
    All cash when the average stock is under its 100-day average. Source: Quantinuous. Our test: all NSE companies 2006 to 2026.
+3. Small 20: the same rule on smaller companies, places 251 to 500 by traded value, the 20 strongest, with double the cost (0.5% a side).
+   Source: large, mid and small cap momentum videos (Quantinuous) and Alpha Architect. Added 2 January 2027.
 Results: static/monthly.json
 """
 from __future__ import annotations
@@ -24,6 +26,8 @@ LAST_KNOWN = date(2027, 12, 31)
 BEFORE, AFTER, FUND_COST = 5, 3, .001          # 0.1% on each side of the Nifty fund
 PLACES, TOP_TRADED, COST, NEED = 10, 250, .0025, 120
 DEAD_DAYS, DEAD_CUT = 10, .30
+# places, from rank, to rank, cost a side, name
+RULES = {"top": (PLACES, 0, TOP_TRADED, COST, "Top 10"), "small": (20, 250, 500, .005, "Small 20")}
 
 
 def is_open(d: date) -> bool:
@@ -99,17 +103,18 @@ def turn_step(st: dict, close: pd.Series) -> None:
 
 
 # ---------------- top 10 ----------------
-def choose(c: pd.DataFrame, s: dict) -> dict:
+def choose(c: pd.DataFrame, s: dict, rule: str = "top") -> dict:
     """What the rules want to hold on each day. Uses prices up to that day's close only."""
+    _, lo, hi, _, _ = RULES[rule]
     f = c.ffill()
     a, b, d = (f.ewm(span=n, adjust=False).mean() for n in (50, 100, 200))
-    m = s["mom"].where((s["rank"] <= TOP_TRADED) & (a > b) & (b > d) & c.notna())
+    m = s["mom"].where((s["rank"] > lo) & (s["rank"] <= hi) & (a > b) & (b > d) & c.notna())
     k = s["market"]
-    return {"score": m, "good": k > k.ewm(span=100, adjust=False).mean()}
+    return {"rule": rule, "score": m, "good": k > k.ewm(span=100, adjust=False).mean()}
 
 
 def target(w: dict, day) -> list[str]:
-    return [str(x) for x in w["score"].loc[day].dropna().nlargest(PLACES).index] if bool(w["good"].loc[day]) else []
+    return [str(x) for x in w["score"].loc[day].dropna().nlargest(RULES[w["rule"]][0]).index] if bool(w["good"].loc[day]) else []
 
 
 def new_top(day: str, want: list[str]) -> dict:
@@ -117,6 +122,7 @@ def new_top(day: str, want: list[str]) -> dict:
 
 
 def top_step(st: dict, p: dict, s: dict, w: dict) -> None:
+    places, _, _, cost, name = RULES[w["rule"]]
     o, c = p["open"], p["close"]
     for k, q in st["open"].items():                             # splits and bonus shares
         old = o[k].get(pd.Timestamp(q["day"])) if k in o else None
@@ -126,25 +132,25 @@ def top_step(st: dict, p: dict, s: dict, w: dict) -> None:
 
     def sell(k, px, day, why):
         q = st["open"].pop(k)
-        st["cash"] += q["qty"] * px * (1 - COST)
+        st["cash"] += q["qty"] * px * (1 - cost)
         st["trades"].append({"stock": k, "bought": q["day"], "entry": round(q["entry"], 2), "sold": day, "exit": round(px, 2), "why": why,
-                             "pct": round((px / q["entry"] * (1 - COST) / (1 + COST) - 1) * 100, 2)})
+                             "pct": round((px / q["entry"] * (1 - cost) / (1 + cost) - 1) * 100, 2)})
 
     for t in [t for t in c.index if str(t.date()) > st["last"]]:
         day, O, C = str(t.date()), o.loc[t], c.loc[t]
         if st["want"] is not None:
             for k in [k for k in st["open"] if k not in st["want"]]:
                 if k in O and O[k] > 0:
-                    sell(k, float(O[k]), day, "Not in the top 10 now")
+                    sell(k, float(O[k]), day, f"Not in the {name} now")
             worth = st["cash"] + sum(q["qty"] * q["last"] for q in st["open"].values())
             for k in st["want"]:
-                if k in st["open"] or len(st["open"]) >= PLACES or k not in O or not O[k] > 0:
+                if k in st["open"] or len(st["open"]) >= places or k not in O or not O[k] > 0:
                     continue
-                put = min(worth / PLACES, st["cash"] / (1 + COST))
+                put = min(worth / places, st["cash"] / (1 + cost))
                 if put <= worth * .02:
                     break
                 px = float(O[k])
-                st["cash"] -= put * (1 + COST)
+                st["cash"] -= put * (1 + cost)
                 st["open"][k] = {"day": day, "entry": px, "qty": put / px, "last": px}
             st["want"] = None
         for k in list(st["open"]):
@@ -173,16 +179,37 @@ def _sum(st: dict, market: float | None) -> dict:
 
 def view(st: dict, now: datetime | None = None) -> dict:
     now = now or datetime.now(IST)
-    out = {"dates": dates(now.date()), "need": NEED, "turn": None, "top": None}
-    t, k = st.get("turn"), st.get("top")
+    out = {"dates": dates(now.date()), "need": NEED, "turn": None, "top": None, "small": None}
+    t = st.get("turn")
     if t:
         last = t["curve"][-1][2] if t["curve"] else None
         out["turn"] = {**_sum(t, round((last / CAPITAL - 1) * 100, 2) if last else None), "holding": bool(t["open"])}
-    if k:
+    for key in RULES:
+        k = st.get(key)
+        if not k:
+            continue
         mk = round((k["curve"][-1][2] / k["base"] - 1) * 100, 2) if k["curve"] and k.get("base") else None
-        out["top"] = {**_sum(k, mk), "good": k.get("good"), "want": k["want"], "list": k.get("list", []),
+        out[key] = {**_sum(k, mk), "good": k.get("good"), "want": k["want"], "list": k.get("list", []),
                       "open": [{"stock": n, "bought": q["day"], "entry": round(q["entry"], 2), "now": round(q["last"], 2), "pct": round((q["last"] / q["entry"] - 1) * 100, 2)}
                                for n, q in k["open"].items()]}
+    return out
+
+
+def _month(st: dict, key: str, p: dict, s: dict) -> list[str]:
+    places, *_, name = RULES[key]
+    w, day, out = choose(p["close"], s, key), p["close"].index[-1], []
+    if key not in st:
+        st[key] = {**new_top(str(day.date()), target(w, day)), "base": float(s["market"].iloc[-1])}
+    else:
+        k = st[key]; first = pd.Timestamp(k["last"]); known = k["curve"][-1][2] if k["curve"] else k["base"]
+        if first in s["market"].index:                          # join the market line where we left it
+            s = {**s, "market": s["market"] * (known / s["market"].loc[first])}
+        done = len(k["trades"]); held = set(k["open"])
+        top_step(k, p, s, w)
+        new = [n for n in k["open"] if n not in held]
+        if new or len(k["trades"]) > done:
+            out.append(f"FAKE-MONEY {name}: bought {', '.join(new) or 'nothing'}; sold {', '.join(t['stock'] for t in k['trades'][done:]) or 'nothing'}. Not advice.")
+    st[key]["good"], st[key]["list"] = bool(w["good"].loc[day]), [str(x) for x in w["score"].loc[day].dropna().nlargest(places).index]
     return out
 
 
@@ -202,19 +229,8 @@ def run(p: dict, s: dict, fund=None, now: datetime | None = None) -> tuple[dict,
     if st["turn"]["open"] and not held:
         out.append(f"FAKE-MONEY turn of the month: bought Nifty at {st['turn']['open']['price']:.2f}. Sells on {dates(now.date())['sell']}. Not advice.")
     out += [f"FAKE-MONEY turn of the month: sold Nifty, {t['pct']:+.2f}%." for t in st["turn"]["trades"][done:]]
-    w, day = choose(p["close"], s), p["close"].index[-1]
-    if "top" not in st:
-        st["top"] = {**new_top(str(day.date()), target(w, day)), "base": float(s["market"].iloc[-1])}
-    else:
-        k = st["top"]; first = pd.Timestamp(k["last"]); known = k["curve"][-1][2] if k["curve"] else k["base"]
-        if first in s["market"].index:                          # join the market line where we left it
-            s = {**s, "market": s["market"] * (known / s["market"].loc[first])}
-        done = len(k["trades"]); held = set(k["open"])
-        top_step(k, p, s, w)
-        new = [n for n in k["open"] if n not in held]
-        if new or len(k["trades"]) > done:
-            out.append(f"FAKE-MONEY Top 10: bought {', '.join(new) or 'nothing'}; sold {', '.join(t['stock'] for t in k['trades'][done:]) or 'nothing'}. Not advice.")
-    st["top"]["good"], st["top"]["list"] = bool(w["good"].loc[day]), [str(x) for x in w["score"].loc[day].dropna().nlargest(PLACES).index]
+    for key in RULES:
+        out += _month(st, key, p, s)
     tomorrow = now.date() + timedelta(days=1)
     while not is_open(tomorrow):
         tomorrow += timedelta(days=1)

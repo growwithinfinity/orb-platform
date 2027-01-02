@@ -222,3 +222,11 @@ Six of the nine PDFs were the same files as on 1 January, and the algo and Apoll
 - US fear gauge, VIX above VIX3M (`research/fear_gauge.py`, Yahoo, 2008-Jan 2027): next Nifty range 1.63x usual on 437 days against 1.07x on calm days; halves 1.41 / 1.94. Added to World light as AMBER. Direction not useful.
 - 20-day breakout with a trailing stop, top 200 NSE stocks with dead ones, 2006-Oct 2026, after costs, 11,412 trades: +0.096R, t by month 0.5. With weekly trend and volume +0.136R, t 1.2. Adding to winners (3 parts) +0.158R, t 1.2, won 23%. All lost since 2024 (-0.10 to -0.16R). Not added as a strategy.
 - Tools: "What time does to an option", "Add to a winning trade, safely", "Is the share cheap?" (PEG, magic formula, not tested), and "Luck or skill?" now counts versions tried.
+
+## 2 January 2027 (evening): YouTube round 3, 51 searches, about 125 transcripts (the lines with rules and numbers)
+Rules written first (ten tests), then the two leads attacked.
+- **Small 20** (Top 10 rule on ranks 251-500 by traded value, 20 stocks, 0.5% a side): 22.8% a year, fall 34%, halves 26.1/19.6; 1% a side 18.0%, 1.5% a side 13.4%; after 20% tax 19.1%; change days 1/5/10/15: 22.8/19.3/18.7/17.3%;
+  after tax averaged over five change days 17.1% against 15.3% for Top 10; random up-trend small stocks mean 12.0, best of 25 16.2; t against random 4.55; falls on other days up to 44%. Moves with Top 10, so it is not a separate bet. Early years' picks traded only about Rs 0.5 crore a day. Fake money from 2 January 2027.
+- Delivery 20 (highest 20-day delivery share in an up-trend): 15.8%, fall 21%, t 2.67, change on day 15 10.9%. Not kept. Delivery did not improve Top 10 or Small 20.
+- Failed: same-month seasonality 3.3%, one-year low -13.4%, breadth filter 16-17% (100-day rule is better), delivery jump 9.6%, Turnaround Tuesday +0.04% before 0.06% cost, VIX jump no edge (27 cases), sector top 3 6.8% against 7.7% for all, breadth swing t 0.3.
+- Noise-area intraday momentum (Zarattini and others), 5-minute prices, 0.07% a round trip: Nifty +9.8% a year before, -8.4% after costs (2,344 trades); Bank Nifty +0.9% / -17.3%. Failed.
